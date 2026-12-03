@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 當沖戰士 內建遊戲圖：K 線 + 上漲箭頭 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="200dp"
+    android:viewportWidth="320" android:viewportHeight="200">
+    <path android:fillColor="#FF101826" android:pathData="M0,0h320v200h-320z" />
+    <path android:strokeColor="#22FFFFFF" android:strokeWidth="1"
+        android:pathData="M0,50h320M0,100h320M0,150h320" />
+    <!-- K 線 -->
+    <path android:strokeColor="#FF26C281" android:strokeWidth="2" android:pathData="M40,150v-45" />
+    <path android:fillColor="#FF26C281" android:pathData="M34,140h12v-28h-12z" />
+    <path android:strokeColor="#FFE5484D" android:strokeWidth="2" android:pathData="M80,150v-50" />
+    <path android:fillColor="#FFE5484D" android:pathData="M74,110h12v30h-12z" />
+    <path android:strokeColor="#FF26C281" android:strokeWidth="2" android:pathData="M120,135v-60" />
+    <path android:fillColor="#FF26C281" android:pathData="M114,125h12v-40h-12z" />
+    <path android:strokeColor="#FFE5484D" android:strokeWidth="2" android:pathData="M160,120v-45" />
+    <path android:fillColor="#FFE5484D" android:pathData="M154,85h12v25h-12z" />
+    <path android:strokeColor="#FF26C281" android:strokeWidth="2" android:pathData="M200,110v-70" />
+    <path android:fillColor="#FF26C281" android:pathData="M194,100h12v-50h-12z" />
+    <path android:strokeColor="#FF26C281" android:strokeWidth="2" android:pathData="M240,80v-55" />
+    <path android:fillColor="#FF26C281" android:pathData="M234,70h12v-38h-12z" />
+    <!-- 趨勢箭頭 -->
+    <path android:strokeColor="#FFF5B841" android:strokeWidth="6" android:strokeLineCap="round"
+        android:strokeLineJoin="round" android:pathData="M30,170L110,120L160,135L270,45" />
+    <path android:fillColor="#FFF5B841" android:pathData="M290,28l-38,6l26,26z" />
+</vector>

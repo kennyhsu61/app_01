@@ -1,0 +1,14 @@
+_toolchain/
+backend/bin/
+backend/docker/.env
+android/local.properties
+android/keystore.properties
+android/keystore/
+android/.gradle/
+android/build/
+android/app/build/
+backend/certs/
+backend/logs/
+
+# 含密碼與金鑰的實際設定（範本為 backend/config.example.yaml）
+backend/config.yaml

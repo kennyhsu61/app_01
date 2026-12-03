@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 啟動圖示：遊戲手把 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFF5B841"
+        android:pathData="M36,40h36c8.8,0 16,7.2 16,16v4c0,7.7 -6.3,14 -14,14c-4.4,0 -8.4,-2.1 -11,-5.5l-2.2,-2.9c-1.1,-1.4 -2.8,-2.3 -4.6,-2.3h-4.4c-1.8,0 -3.5,0.9 -4.6,2.3L45,68.5C42.4,71.9 38.4,74 34,74c-7.7,0 -14,-6.3 -14,-14v-4C20,47.2 27.2,40 36,40z" />
+    <path android:fillColor="#FF121A2B"
+        android:pathData="M33,49h4v5h5v4h-5v5h-4v-5h-5v-4h5z" />
+    <path android:fillColor="#FF121A2B"
+        android:pathData="M72,52m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0" />
+    <path android:fillColor="#FF121A2B"
+        android:pathData="M65,59m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0" />
+</vector>

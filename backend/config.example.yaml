@@ -1,0 +1,148 @@
+# 設定檔範本：複製為 config.yaml 後填入實際的主機、帳號、密碼與金鑰（config.yaml 不納入版本控制）
+# ==========================================================
+#  會員登入 API 設定檔  (請依你的環境修改)
+#  機密欄位也可改用環境變數覆蓋：MYSQL_PASSWORD / REDIS_PASSWORD / JWT_SECRET
+# ==========================================================
+
+server:
+  addr: ":8080"                 # 監聽位址
+  trust_proxy_headers: false    # 若前面有 Nginx / LB，設 true 以讀取 X-Forwarded-For 取得真實 IP
+  read_timeout_sec: 10
+  write_timeout_sec: 15
+  # 對外 HTTPS（自簽憑證，APP 內建並只信任這張；產生方式：go run ./cmd/gencert -hosts 180.176.144.69,192.168.0.17,127.0.0.1）
+  tls_cert_file: "certs/server.crt"
+  tls_key_file: "certs/server.key"   # 私鑰，不可外流
+  tls_addr: ":8443"             # 同時開 HTTPS；addr 的 8080 維持 HTTP 給區網測試版
+
+mysql:
+  host: "YOUR_MYSQL_HOST"             # ← 改成你的 MySQL 主機
+  port: 3306
+  user: "YOUR_MYSQL_USER"              # ← 帳號（建議用僅有必要權限的帳號，見 sql/schema.sql 最下方）
+  password: "CHANGE_ME"         # ← 密碼
+  database: "game_member"
+  tls: "skip-verify"            # "" 不加密 / "true" 需公認 CA 憑證 / "skip-verify" 加密但不驗證憑證
+  tls_ca_file: ""               # 填 MySQL 的 ca.pem 路徑可驗證自簽憑證（最安全，設定後忽略上面的 tls）
+  max_open_conns: 50
+  max_idle_conns: 10
+  conn_max_lifetime_min: 30
+
+redis:
+  addr: "127.0.0.1:6379"        # Docker 容器 gm-redis（backend/docker/docker-compose.yml）
+  password: "CHANGE_ME"   # 與 backend/docker/.env 的 REDIS_PASSWORD 相同
+  db: 0
+  pool_size: 50
+  key_prefix: "gm:"             # 所有 key 前綴，方便與其他服務共用 Redis
+  tls: false
+
+security:
+  # ★ 必改：至少 32 字元的隨機字串。可用：openssl rand -base64 48
+  jwt_secret: "CHANGE_ME_TO_A_RANDOM_64_CHAR_STRING_CHANGE_ME_TO_A_RANDOM_64CH"
+  jwt_issuer: "game-member-api"
+  access_token_ttl_min: 15      # Access Token 效期（分）
+  refresh_token_ttl_days: 30    # Refresh Token 效期（天，使用時會輪換並延長）
+
+  # Argon2id 密碼雜湊參數
+  argon2_time: 3
+  argon2_memory_kb: 65536       # 64 MB
+  argon2_threads: 2
+  max_concurrent_kdf: 8         # 同時計算雜湊上限（防止記憶體被打爆）
+
+  # 防機器人：工作量證明 (PoW) 難度 = 前導 0 bit 數；每 +1 成本翻倍
+  pow_ttl_sec: 120
+  pow_base_difficulty: 18       # 一般情況（手機約 0.1~0.5 秒）
+  pow_high_difficulty: 22       # 可疑時（手機約 2~8 秒，機器人大量嘗試成本極高）
+
+  # 失敗次數風控
+  fail_window_min: 60           # 失敗次數統計視窗
+  fail_escalate_threshold: 3    # 帳號失敗 >= 3 次 → 提高 PoW 難度
+  ip_fail_escalate_threshold: 20
+  account_lock_threshold: 10    # 帳號失敗 >= 10 次 → 鎖定
+  account_lock_min: 15          # 鎖定分鐘數
+
+  # 頻率限制
+  challenge_per_ip_per_min: 30
+  login_per_ip_per_min: 20
+  register_per_ip_per_hour: 5
+  refresh_per_ip_per_min: 30
+
+  # 指紋
+  max_biometric_credentials: 3
+  biometric_challenge_ttl_sec: 120
+  credential_fail_lock_threshold: 5
+
+# 遊戲平台 API：games.online = 1 的遊戲由此取得進入網址（key 只在後端使用，不會傳給 APP）
+# 機密欄位 key 也可用環境變數 GAMESERVER_KEY 覆蓋
+# ※ 後端的對外 IP 需加入遊戲平台白名單
+gameserver:
+  agent: 4
+  key: "YOUR_GAMESERVER_KEY"
+  api: "https://api.uat-game777.com"
+  lang: "zh-tw"
+  timeout_sec: 10
+  # 上分可選金額
+  deposit_options: [50, 100, 200, 500, 1000, 5000]
+
+# ==== 每日彩票（1~42 開 6 個號碼）====
+# payout_includes_stake: true → 賠率含本金：中獎派彩 = 投注金額 x 賠率（1 賠 3：壓 100 中獎拿回 300）
+# 單雙、大小各有「和」（3:3）選項；開出和時押單／雙、大／小算輸
+lottery:
+  enabled: true
+  balls: 42              # 號碼 1~42；大小：1~21 小、22~42 大
+  payout_includes_stake: true
+  draw_hour: 18          # 台灣時間（UTC+8）18:00 開獎
+  draw_minute: 0
+  close_before_min: 30   # 開獎前 30 分鐘停止投注
+  min_bet: 10
+  max_bet: 10000
+  catch_up_days: 400     # 服務停機時，下次啟動補開最多幾天
+  odds_pick1: 6          # 單號：選 1 個號碼
+  odds_pick2: 50         # 雙號：選 2 個號碼
+  odds_pick3: 500        # 三號：選 3 個號碼
+  odds_odd_even: 3       # 單、雙
+  odds_odd_even_tie: 2.5 # 單雙的和（3:3），可有兩位小數
+  odds_big_small: 3      # 大、小
+  odds_big_small_tie: 2.5 # 大小的和（3:3），可有兩位小數
+
+# ==== 競速賽車（8 台車）====
+# 每場 cycle_sec 秒：投注 bet_sec → 準備／起跑燈 prep_sec → 競賽動畫 race_sec → 顯示結果
+# 名次在停止投注時決定，起跑後才公開；賠率含本金（中獎派彩 = 投注金額 x 賠率）
+race:
+  enabled: true
+  cycle_sec: 180      # 每場 3 分鐘（需能整除 86400）
+  bet_sec: 140        # 投注時間
+  prep_sec: 10        # 準備（倒數、起跑燈）
+  race_sec: 20        # 競賽動畫
+  min_bet: 10
+  max_bet: 10000
+  odds_win: 7         # 獨贏：猜第 1 名（機率 1/8，返還 87.5%）
+  odds_exacta: 49     # 連贏：猜第 1-第 2 名且順序正確（機率 1/56，返還 87.5%）
+
+# ==== Keno 彩票（01~80 開 20 個號碼）====
+# 每期 cycle_sec 秒：投注 bet_sec → 開獎動畫 draw_sec（號碼在停止投注時產生，之後才公開）
+# 賠率含本金：中獎派彩 = 投注金額 x 賠率；開出「和」時押大小／單雙／上下盤算輸
+keno:
+  enabled: true
+  cycle_sec: 300        # 每 5 分鐘一期（需能整除 86400）
+  bet_sec: 270          # 投注時間
+  draw_sec: 30          # 開獎動畫（20 顆球依序開出）
+  min_bet: 10
+  max_bet: 10000
+  # 選號玩法（1~10 星）賠率表：星數 → { 中幾個: 倍數 }，各星數平均返還約 83%~90%
+  paytable:
+    1:  {1: 3.5}
+    2:  {2: 15}
+    3:  {3: 40, 2: 2}
+    4:  {4: 100, 3: 8, 2: 1}
+    5:  {5: 500, 4: 25, 3: 3}
+    6:  {6: 1500, 5: 80, 4: 9, 3: 1.5}
+    7:  {7: 4000, 6: 250, 5: 25, 4: 3, 3: 1}
+    8:  {8: 15000, 7: 800, 6: 80, 5: 10, 4: 2.5, 0: 1.5}
+    9:  {9: 40000, 8: 2500, 7: 250, 6: 30, 5: 6, 4: 1.5, 0: 1.5}
+    10: {10: 150000, 9: 8000, 8: 800, 7: 100, 6: 15, 5: 4, 0: 3}
+  odds_big_small: 1.95    # 大／小：總和 >810 / <810（各 49.78%）
+  odds_sum_tie: 200       # 總和 = 810（0.44%）
+  odds_odd_even: 2.2      # 單／雙：單數號碼多 / 雙數號碼多（各 39.84%）
+  odds_odd_even_tie: 4.3  # 單雙各 10 個（20.32%）
+  odds_up_down: 2.2       # 上／下：01~40 多 / 41~80 多（各 39.84%）
+  odds_up_down_tie: 4.3   # 上下各 10 個（20.32%）
+  odds_super: 70          # 超級號：猜第 20 顆（1/80）

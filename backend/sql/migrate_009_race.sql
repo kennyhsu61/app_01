@@ -1,0 +1,46 @@
+-- 競速賽車：8 台車，每場（預設 3 分鐘）有獨立 Round ID = 台灣日期 yyyyMMdd + 當天第幾場（4 碼）
+CREATE TABLE IF NOT EXISTS race_rounds (
+  round_id    CHAR(12)      NOT NULL COMMENT 'yyyyMMdd + 當天場次 0001~',
+  start_at    DATETIME(3)   NOT NULL COMMENT '開始投注（UTC）',
+  close_at    DATETIME(3)   NOT NULL COMMENT '停止投注、決定名次',
+  race_at     DATETIME(3)   NOT NULL COMMENT '起跑（之後才公開結果）',
+  finish_at   DATETIME(3)   NOT NULL COMMENT '比賽結束、結算派彩',
+  track       TINYINT       NOT NULL COMMENT '1=城市 2=沙漠 3=夜間',
+  seed        INT UNSIGNED  NOT NULL COMMENT '動畫用亂數種子（不影響名次）',
+  status      TINYINT       NOT NULL DEFAULT 0 COMMENT '0=投注中 1=已決定名次 2=已結算',
+  result      VARCHAR(32)   NULL COMMENT '名次順序的車號，例如 3,5,1,8,2,7,4,6',
+  finish_ms   VARCHAR(128)  NULL COMMENT '依名次的完賽時間（毫秒）',
+  late        TINYINT       NOT NULL DEFAULT 0 COMMENT '1=服務中斷，重新啟動後補開',
+  drawn_at    DATETIME(3)   NULL,
+  settled_at  DATETIME(3)   NULL,
+  created_at  DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (round_id),
+  KEY idx_status (status),
+  KEY idx_race_at (race_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='賽車場次';
+
+CREATE TABLE IF NOT EXISTS race_bets (
+  id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id          BIGINT UNSIGNED NOT NULL,
+  account          VARCHAR(32)     NOT NULL,
+  round_id         CHAR(12)        NOT NULL,
+  bet_type         VARCHAR(16)     NOT NULL COMMENT 'win=獨贏（第 1 名） exacta=連贏（第 1-第 2 名，順序須正確）',
+  selection        VARCHAR(8)      NOT NULL COMMENT 'win：車號 3；exacta：3-5',
+  amount           DECIMAL(18,2)   NOT NULL,
+  odds             DECIMAL(10,2)   NOT NULL COMMENT '投注當下賠率（含本金）',
+  status           TINYINT         NOT NULL DEFAULT 0 COMMENT '0=扣分處理中 1=已投注 3=投注失敗 4=未中獎 5=中獎 8=待確認',
+  payout           DECIMAL(18,2)   NOT NULL DEFAULT 0,
+  payout_status    TINYINT         NOT NULL DEFAULT 0 COMMENT '0=不需派彩 1=待派彩 2=已派彩 3=派彩待確認 4=派彩處理中',
+  payout_attempts  INT             NOT NULL DEFAULT 0,
+  bet_order_id     VARCHAR(100)    NULL,
+  payout_order_id  VARCHAR(100)    NULL,
+  ip               VARCHAR(45)     NOT NULL DEFAULT '',
+  created_at       DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at       DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  settled_at       DATETIME(3)     NULL,
+  PRIMARY KEY (id),
+  KEY idx_round_status (round_id, status),
+  KEY idx_user (user_id, id),
+  KEY idx_payout (payout_status),
+  CONSTRAINT fk_race_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='賽車投注';

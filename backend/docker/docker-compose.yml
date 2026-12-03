@@ -1,0 +1,40 @@
+# Redis for game-member API
+#   啟動： docker compose up -d      停止： docker compose down（資料保留在 volume）
+#   密碼放在同目錄 .env 的 REDIS_PASSWORD
+services:
+  redis:
+    image: redis:7.2-alpine
+    container_name: gm-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"     # 只開放本機；若後端在其他主機，改成 "6379:6379" 並設定防火牆
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD}
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - volatile-ttl
+      - --rename-command
+      - FLUSHALL
+      - ""
+      - --rename-command
+      - FLUSHDB
+      - ""
+    volumes:
+      - gm-redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+
+volumes:
+  gm-redis-data:

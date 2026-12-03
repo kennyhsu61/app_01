@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 數字鍵盤圖示（PIN 登入） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FF000000"
+        android:pathData="M6,3.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4z M12,3.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4z M18,3.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4z M6,9.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4z M12,9.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4z M18,9.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4z M6,15.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4z M12,15.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4z M18,15.5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4z M12,20a1.6,1.6 0,1 1,0 3.2a1.6,1.6 0,1 1,0 -3.2z"/>
+</vector>
