@@ -413,7 +413,8 @@ fun KenoScreen(onHistory: () -> Unit, onBets: () -> Unit, onNavigate: (MainSecti
                     LoadingButton(
                         text = when {
                             !open -> if (phase == KenoPhase.Drawing) "開獎中，請等下一期" else "等待下一期開放投注"
-                            count > 1 -> "確認投注 $count 注（${kWhole.format(total)}）"
+                            // 尚未輸入金額時 total 為 null，不可直接格式化（會閃退）
+                            count > 1 -> "確認投注 $count 注" + (total?.let { "（${kWhole.format(it)}）" } ?: "")
                             else -> "確認投注"
                         },
                         loading = busy, loadingText = "投注中…", enabled = canBet
