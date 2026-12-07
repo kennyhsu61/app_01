@@ -625,16 +625,6 @@ func (s *Server) handlePlaceKenoBet(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, errUnauthorized)
 		return
 	}
-	unlock, lerr := s.lockUser(ctx, ai.UserID)
-	if lerr != nil {
-		s.fail(w, *lerr)
-		return
-	}
-	defer unlock()
-	if e := s.checkBalance(ctx, account, total); e != nil {
-		s.fail(w, *e)
-		return
-	}
 	now := time.Now()
 	round := s.kenoRoundAt(now)
 	if !now.Before(round.Close) {
@@ -668,7 +658,7 @@ func (s *Server) handlePlaceKenoBet(w http.ResponseWriter, r *http.Request) {
 		res, err := tx.ExecContext(bg,
 			`INSERT INTO keno_bets (user_id, account, round_id, bet_type, selection, amount, odds, paytable, status, ip)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			ai.UserID, account, round.ID, req.Type, b.sel, formatCents(cents), formatCents(b.odds), nullStr(b.paytable), betPlacing, s.clientIP(r))
+			ai.UserID, account, round.ID, req.Type, b.sel, formatCents(cents), formatCents(b.odds), nullStr(b.paytable), betActive, s.clientIP(r))
 		if err != nil {
 			_ = tx.Rollback()
 			s.internal(w, err)
@@ -678,39 +668,23 @@ func (s *Server) handlePlaceKenoBet(w http.ResponseWriter, r *http.Request) {
 		out = append(out, kenoBetDTO{ID: id, RoundID: round.ID, Type: req.Type, Selection: b.sel, Amount: formatCents(cents),
 			Odds: formatOdds(b.odds), Paytable: b.paytable, Status: betActive, Payout: "0", CreatedAt: now.UTC(), Numbers: []int64{}})
 	}
+	// 從主帳戶扣除投注總額（與注單同一個交易：點數不足則整筆不成立）
+	newBal, _, err := walletChange(bg, tx, ai.UserID, -total, "keno_bet", "keno", strconv.FormatInt(out[0].ID, 10))
+	if err != nil {
+		_ = tx.Rollback()
+		if errors.Is(err, errInsufficientFunds) {
+			s.fail(w, errMainInsufficient)
+			return
+		}
+		s.internal(w, err)
+		return
+	}
 	if err := tx.Commit(); err != nil {
 		s.internal(w, err)
 		return
 	}
-	ids := make([]any, len(out))
-	marks := make([]string, len(out))
-	for i, b := range out {
-		ids[i], marks[i] = b.ID, "?"
-	}
-	orderID, result, balAfter, err := s.platformTransfer(bg, ai.UserID, account, opWithdraw, total, s.clientIP(r), srcKenoBet, out[0].ID, true)
-	st := betFailed
-	switch {
-	case err != nil:
-	case result == orderSuccess:
-		st = betActive
-	case result == orderUnknown:
-		st = betUnknown
-	}
-	if _, uerr := s.db.ExecContext(bg, `UPDATE keno_bets SET status = ?, bet_order_id = ? WHERE id IN (`+strings.Join(marks, ",")+`)`,
-		append([]any{st, nullStr(orderID)}, ids...)...); uerr != nil {
-		s.log.Error("keno bet update", "bets", ids, "err", uerr)
-	}
-	switch {
-	case err != nil:
-		s.internal(w, err)
-	case st == betActive:
-		s.log.Info("keno bet", "bets", ids, "account", account, "round", round.ID, "type", req.Type, "amount_each", n)
-		s.ok(w, map[string]any{"bets": out, "total": formatCents(total), "balance": balAfter})
-	case st == betUnknown:
-		s.fail(w, apiError{http.StatusBadGateway, CodeTransferUnknown, "投注扣分結果確認中，請稍後到投注紀錄查看，請勿重複投注", 0})
-	default:
-		s.fail(w, apiError{http.StatusBadGateway, CodeTransferRejected, "投注扣分失敗，請稍後再試", 0})
-	}
+	s.log.Info("keno bet", "bets", len(out), "account", account, "round", round.ID, "type", req.Type, "amount_each", n)
+	s.ok(w, map[string]any{"bets": out, "total": formatCents(total), "balance": formatCents(newBal)})
 }
 
 // handleKenoBets 我的投注紀錄：?round_id=&date=yyyy-MM-dd&type=&status=pending|won|lost&page=&size=

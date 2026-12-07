@@ -40,7 +40,7 @@ fun BalanceRow(modifier: Modifier = Modifier, large: Boolean = false) {
     val scope = rememberCoroutineScope()
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("遊戲餘額", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("主帳戶點數", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val v = st.value
             Text(
                 when {
@@ -126,9 +126,21 @@ fun LoadingButton(text: String, loading: Boolean, loadingText: String, enabled: 
 enum class MainSection(val title: String) {
     Games("遊戲清單"), Race("競速賽車"), RaceHistory("賽車結果"), RaceBets("賽車投注紀錄"),
     Keno("Keno 彩票"), KenoHistory("Keno 開獎紀錄"), KenoBets("Keno 投注紀錄"),
-    Lottery("每日彩票"), LotteryDraws("開獎紀錄"), Wallet("上分 / 下分"), Orders("交易紀錄"),
-    Fingerprint("指紋登入設定"), Pin("PIN 登入設定")
+    Lottery("每日彩票"), LotteryDraws("開獎紀錄"),
+    Deposit("遊戲儲值"), DepositHistory("儲值紀錄"), Orders("TiGame 轉點紀錄"),
+    Fingerprint("指紋登入設定"), Pin("PIN 登入設定"),
+    // 管理 APP 專用
+    AdminPending("待審核儲值"), AdminDeposits("儲值紀錄查詢")
 }
+
+/** 會員 APP 側邊選單顯示的項目 */
+val MEMBER_SECTIONS = MainSection.entries.filter { it != MainSection.AdminPending && it != MainSection.AdminDeposits }
+
+/** 側邊選單項目（管理 APP 會換成自己的清單） */
+val LocalMainSections = staticCompositionLocalOf { MEMBER_SECTIONS }
+
+/** 是否在側邊選單顯示主帳戶點數（管理 APP 不顯示） */
+val LocalShowBalance = staticCompositionLocalOf { true }
 
 /**
  * 登入後共用框架：左側抽屜可切換頁面與登出
@@ -148,8 +160,10 @@ fun MainScaffold(
     var confirmLogout by remember { mutableStateOf(false) }
     val repo = appRepo()
     val account = repo.currentAccount.orEmpty()
+    val showBalance = LocalShowBalance.current
+    val sections = LocalMainSections.current
     LaunchedEffect(drawer.currentValue) {
-        if (drawer.currentValue == DrawerValue.Open) repo.refreshBalance()
+        if (showBalance && drawer.currentValue == DrawerValue.Open) repo.refreshBalance()
     }
 
     ModalNavigationDrawer(
@@ -172,22 +186,25 @@ fun MainScaffold(
                             modifier = Modifier.height(34.dp)
                         ) { Text("登出", color = MaterialTheme.colorScheme.error) }
                     }
-                    Spacer(Modifier.height(14.dp))
-                    BalanceRow()
+                    if (showBalance) {
+                        Spacer(Modifier.height(14.dp))
+                        BalanceRow()
+                    }
                 }
                 HorizontalDivider()
                 Spacer(Modifier.height(8.dp))
                 // 功能選單可捲動
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                MainSection.entries.forEach { s ->
+                sections.forEach { s ->
                     NavigationDrawerItem(
                         label = { Text(s.title) },
                         icon = {
                             when (s) {
                                 MainSection.Fingerprint -> Icon(painterResource(R.drawable.ic_fingerprint), null)
                                 MainSection.Pin -> Icon(painterResource(R.drawable.ic_pin), null)
-                                MainSection.Wallet -> Icon(painterResource(R.drawable.ic_wallet), null)
-                                MainSection.Orders -> Icon(painterResource(R.drawable.ic_history), null)
+                                MainSection.Deposit, MainSection.AdminPending -> Icon(painterResource(R.drawable.ic_wallet), null)
+                                MainSection.DepositHistory, MainSection.AdminDeposits -> Icon(painterResource(R.drawable.ic_history), null)
+                                MainSection.Orders -> Icon(painterResource(R.drawable.ic_draws), null)
                                 MainSection.Lottery -> Icon(painterResource(R.drawable.ic_lottery), null)
                                 MainSection.Race -> Icon(painterResource(R.drawable.ic_race), null)
                                 MainSection.Keno -> Icon(painterResource(R.drawable.ic_keno), null)

@@ -546,16 +546,6 @@ func (s *Server) handlePlaceRaceBet(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, errUnauthorized)
 		return
 	}
-	unlock, lerr := s.lockUser(ctx, ai.UserID)
-	if lerr != nil {
-		s.fail(w, *lerr)
-		return
-	}
-	defer unlock()
-	if e := s.checkBalance(ctx, account, total); e != nil {
-		s.fail(w, *e)
-		return
-	}
 	now := time.Now()
 	round := s.raceRoundAt(now)
 	if !now.Before(round.Close) {
@@ -589,7 +579,7 @@ func (s *Server) handlePlaceRaceBet(w http.ResponseWriter, r *http.Request) {
 	for _, sel := range selections {
 		res, err := tx.ExecContext(bg,
 			`INSERT INTO race_bets (user_id, account, round_id, bet_type, selection, amount, odds, status, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			ai.UserID, account, round.ID, req.Type, sel, formatCents(cents), formatCents(odds), betPlacing, s.clientIP(r))
+			ai.UserID, account, round.ID, req.Type, sel, formatCents(cents), formatCents(odds), betActive, s.clientIP(r))
 		if err != nil {
 			_ = tx.Rollback()
 			s.internal(w, err)
@@ -599,40 +589,24 @@ func (s *Server) handlePlaceRaceBet(w http.ResponseWriter, r *http.Request) {
 		bets = append(bets, raceBetDTO{ID: id, RoundID: round.ID, Type: req.Type, Selection: sel, Amount: formatCents(cents),
 			Odds: formatOdds(odds), Status: betActive, Payout: "0", CreatedAt: now.UTC(), Result: []int64{}})
 	}
+	// 從主帳戶扣除投注總額（與注單同一個交易：點數不足則整筆不成立）
+	newBal, _, err := walletChange(bg, tx, ai.UserID, -total, "race_bet", "race", strconv.FormatInt(bets[0].ID, 10))
+	if err != nil {
+		_ = tx.Rollback()
+		if errors.Is(err, errInsufficientFunds) {
+			s.fail(w, errMainInsufficient)
+			return
+		}
+		s.internal(w, err)
+		return
+	}
 	if err := tx.Commit(); err != nil {
 		s.internal(w, err)
 		return
 	}
-	ids := make([]any, len(bets))
-	marks := make([]string, len(bets))
-	for i, b := range bets {
-		ids[i], marks[i] = b.ID, "?"
-	}
-	orderID, result, balAfter, err := s.platformTransfer(bg, ai.UserID, account, opWithdraw, total, s.clientIP(r), srcRaceBet, bets[0].ID, true)
-	st := betFailed
-	switch {
-	case err != nil:
-	case result == orderSuccess:
-		st = betActive
-	case result == orderUnknown:
-		st = betUnknown
-	}
-	if _, uerr := s.db.ExecContext(bg, `UPDATE race_bets SET status = ?, bet_order_id = ? WHERE id IN (`+strings.Join(marks, ",")+`)`,
-		append([]any{st, nullStr(orderID)}, ids...)...); uerr != nil {
-		s.log.Error("race bet update", "bets", ids, "err", uerr)
-	}
-	switch {
-	case err != nil:
-		s.internal(w, err)
-	case st == betActive:
-		s.log.Info("race bet", "bets", ids, "account", account, "round", round.ID, "type", req.Type,
-			"selections", strings.Join(selections, " "), "amount_each", n)
-		s.ok(w, map[string]any{"bets": bets, "total": formatCents(total), "balance": balAfter})
-	case st == betUnknown:
-		s.fail(w, apiError{http.StatusBadGateway, CodeTransferUnknown, "投注扣分結果確認中，請稍後到投注紀錄查看，請勿重複投注", 0})
-	default:
-		s.fail(w, apiError{http.StatusBadGateway, CodeTransferRejected, "投注扣分失敗，請稍後再試", 0})
-	}
+	s.log.Info("race bet", "bets", len(bets), "account", account, "round", round.ID, "type", req.Type,
+		"selections", strings.Join(selections, " "), "amount_each", n)
+	s.ok(w, map[string]any{"bets": bets, "total": formatCents(total), "balance": formatCents(newBal)})
 }
 
 // handleRaceBets 我的投注紀錄：?round_id=&date=yyyy-MM-dd&type=win|exacta&status=&page=&size=

@@ -43,6 +43,10 @@ object ErrorCode {
     const val RACE_INVALID_BET = 40051
     const val KENO_CLOSED = 40060
     const val KENO_INVALID_BET = 40061
+    const val MAIN_INSUFFICIENT = 40032
+    const val FORBIDDEN = 40310
+    const val DEPOSIT_LIMIT = 40902
+    const val SESSION_REVOKED = 40103
 }
 
 class ApiClient(
@@ -134,7 +138,13 @@ class ApiClient(
             }.getOrNull()
         }
         val retry = ((err?.data as? Map<*, *>)?.get("retry_after") as? Number)?.toInt() ?: 0
-        throw ApiException(err?.code ?: resp.code(), err?.message ?: "伺服器錯誤 (${resp.code()})", retry)
+        val code = err?.code ?: resp.code()
+        // 登入已失效（例如管理員登入超過時效、在別處被登出）：清除登入狀態並回到登入頁
+        if (code == ErrorCode.SESSION_REVOKED && tokenStore.accessToken != null) {
+            tokenStore.clear()
+            onSessionExpired()
+        }
+        throw ApiException(code, err?.message ?: "伺服器錯誤 (${resp.code()})", retry)
     }
 
     suspend fun <T> require(block: suspend ApiService.() -> retrofit2.Response<ApiResponse<T>>): T =

@@ -89,7 +89,8 @@ fun GameListScreen(onPlay: (Game) -> Unit, onNavigate: (MainSection) -> Unit, on
     }
 
     // 進入遊戲清單（含從遊戲返回）時自動更新餘額
-    LaunchedEffect(Unit) { repo.refreshBalance() }
+    // 進入遊戲清單時把 TiGame 內的點數轉回主帳戶（APP 在遊戲中被關閉也能找回）
+    LaunchedEffect(Unit) { repo.recallTigame(); repo.refreshBalance() }
 
     val companies = games.map { it.company.orEmpty() }.distinct()
     val company = companyFilter?.takeIf { it in companies } // 記住的公司已不存在時視為全部
@@ -308,6 +309,8 @@ fun GameScreen(code: String, onBack: () -> Unit, onLogout: () -> Unit) {
             activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             webView.stopLoading()
             webView.destroy()
+            // 離開 TiGame 遊戲：把遊戲內點數轉回主帳戶
+            if (game?.company == "tigame" || game?.online == 1) repo.recallAfterGame()
         }
     }
 

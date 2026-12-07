@@ -29,6 +29,7 @@ const (
 	CodePowInvalid          = 40010
 	CodeInvalidAmount       = 40030
 	CodeInsufficientBalance = 40031
+	CodeMainInsufficient    = 40032
 	CodeLotteryClosed       = 40040
 	CodeLotteryInvalidBet   = 40041
 	CodeLotteryNotCancel    = 40042
@@ -48,11 +49,14 @@ const (
 	CodePinWrong            = 40106
 	CodeAccountDisabled     = 40300
 	CodeAccountLocked       = 40301
+	CodeForbidden           = 40310
 	CodeCredentialLocked    = 40302
 	CodeNotFound            = 40400
 	CodeCredentialInvalid   = 40401
 	CodeAccountExists       = 40900
 	CodeTransferBusy        = 40901
+	CodeDepositLimit        = 40902
+	CodeDepositState        = 40903
 	CodeRateLimited         = 42900
 	CodeInternal            = 50000
 	CodeGameUnavailable     = 50200

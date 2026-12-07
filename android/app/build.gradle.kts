@@ -34,6 +34,20 @@ android {
         }
     }
 
+    // 產品變體：member = 會員 APP、admin = 管理 APP（審核儲值，只有管理員帳號能使用）
+    flavorDimensions += "role"
+    productFlavors {
+        create("member") {
+            dimension = "role"
+            applicationId = "com.game777.member"
+        }
+        create("admin") {
+            dimension = "role"
+            applicationId = "com.game777.admin"
+            versionNameSuffix = "-admin"
+        }
+    }
+
     buildTypes {
         debug {
             buildConfigField("String", "API_BASE_URL", "\"${project.property("API_BASE_URL_DEBUG")}\"")

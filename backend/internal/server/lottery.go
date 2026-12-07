@@ -452,23 +452,23 @@ func (s *Server) settleBets(ctx context.Context) error {
 	return nil
 }
 
-// payPendingBets 對中獎（與舊規則平局）的注單上分派彩；table 為 lottery_bets 或 race_bets（固定字串，非使用者輸入）
+// payPendingBets 中獎注單派彩：派彩狀態改為已派彩與主帳戶加點在同一個交易（不會重複派彩）。
+// table 為 lottery_bets / race_bets / keno_bets（固定字串，非使用者輸入）。
 func (s *Server) payPendingBets(ctx context.Context, table, winSrc, tieSrc string) error {
 	type row struct {
-		id, uid          int64
-		account, payout  string
-		status, attempts int
+		id, uid int64
+		payout  string
+		status  int
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, user_id, account, payout, status, payout_attempts FROM `+table+`
-		  WHERE payout_status = ? ORDER BY id LIMIT 200`, payPending)
+		`SELECT id, user_id, payout, status FROM `+table+` WHERE payout_status = ? ORDER BY id LIMIT 500`, payPending)
 	if err != nil {
 		return err
 	}
 	var list []row
 	for rows.Next() {
 		var r row
-		if err := rows.Scan(&r.id, &r.uid, &r.account, &r.payout, &r.status, &r.attempts); err != nil {
+		if err := rows.Scan(&r.id, &r.uid, &r.payout, &r.status); err != nil {
 			rows.Close()
 			return err
 		}
@@ -478,43 +478,38 @@ func (s *Server) payPendingBets(ctx context.Context, table, winSrc, tieSrc strin
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	ref := strings.TrimSuffix(table, "_bets")
 	for _, r := range list {
 		cents, ok := balanceCents(r.payout)
 		if !ok || cents <= 0 {
-			continue
-		}
-		// 先搶到「派彩處理中」才呼叫平台，避免重複派彩
-		res, err := s.db.ExecContext(ctx,
-			`UPDATE `+table+` SET payout_status = ?, payout_attempts = payout_attempts + 1 WHERE id = ? AND payout_status = ?`,
-			payProcessing, r.id, payPending)
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
 			continue
 		}
 		src := winSrc
 		if r.status == betTie && tieSrc != "" {
 			src = tieSrc
 		}
-		orderID, result, _, err := s.platformTransfer(ctx, r.uid, r.account, opDeposit, cents, "", src, r.id, false)
-		next := payPending
-		switch {
-		case err != nil:
-			s.log.Error("payout order", "table", table, "bet", r.id, "err", err)
-		case result == orderSuccess:
-			next = payDone
-		case result == orderFailed:
-			if r.attempts+1 >= payMaxAttempts {
-				next = payUnknown
-			}
-		default:
-			next = payUnknown
+		tx, err := s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
 		}
-		if _, err := s.db.ExecContext(ctx,
-			`UPDATE `+table+` SET payout_status = ?, payout_order_id = COALESCE(?, payout_order_id) WHERE id = ?`,
-			next, nullStr(orderID), r.id); err != nil {
-			s.log.Error("payout update", "table", table, "bet", r.id, "err", err)
+		res, err := tx.ExecContext(ctx,
+			`UPDATE `+table+` SET payout_status = ?, payout_attempts = payout_attempts + 1 WHERE id = ? AND payout_status = ?`,
+			payDone, r.id, payPending)
+		if err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			_ = tx.Rollback()
+			continue
+		}
+		if _, _, err := walletChange(ctx, tx, r.uid, cents, src, ref, strconv.FormatInt(r.id, 10)); err != nil {
+			_ = tx.Rollback()
+			s.log.Error("payout credit", "table", table, "bet", r.id, "err", err)
+			continue
+		}
+		if err := tx.Commit(); err != nil {
+			s.log.Error("payout commit", "table", table, "bet", r.id, "err", err)
 		}
 	}
 	return nil
@@ -743,17 +738,6 @@ func (s *Server) handlePlaceBet(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, errUnauthorized)
 		return
 	}
-	unlock, lerr := s.lockUser(ctx, ai.UserID)
-	if lerr != nil {
-		s.fail(w, *lerr)
-		return
-	}
-	defer unlock()
-
-	if e := s.checkBalance(ctx, account, total); e != nil {
-		s.fail(w, *e)
-		return
-	}
 	now := time.Now()
 	p := s.openPeriod(now)
 	if !now.Before(p.CloseAt) {
@@ -774,7 +758,7 @@ func (s *Server) handlePlaceBet(w http.ResponseWriter, r *http.Request) {
 		res, err := tx.ExecContext(bg,
 			`INSERT INTO lottery_bets (user_id, account, period, bet_type, selection, amount, odds, status, ip)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			ai.UserID, account, p.Period, betType, sel, formatCents(cents), formatCents(odds), betPlacing, s.clientIP(r))
+			ai.UserID, account, p.Period, betType, sel, formatCents(cents), formatCents(odds), betActive, s.clientIP(r))
 		if err != nil {
 			_ = tx.Rollback()
 			s.internal(w, err)
@@ -784,42 +768,24 @@ func (s *Server) handlePlaceBet(w http.ResponseWriter, r *http.Request) {
 		bets = append(bets, betDTO{ID: id, Period: p.Period, Type: betType, Selection: sel, Amount: formatCents(cents),
 			Odds: formatOdds(odds), Status: betActive, Payout: "0", CreatedAt: now.UTC(), Cancelable: true, DrawNumbers: []int{}})
 	}
+	// 從主帳戶扣除投注總額（與注單同一個交易：點數不足則整筆不成立）
+	newBal, _, err := walletChange(bg, tx, ai.UserID, -total, "lottery_bet", "lottery", strconv.FormatInt(bets[0].ID, 10))
+	if err != nil {
+		_ = tx.Rollback()
+		if errors.Is(err, errInsufficientFunds) {
+			s.fail(w, errMainInsufficient)
+			return
+		}
+		s.internal(w, err)
+		return
+	}
 	if err := tx.Commit(); err != nil {
 		s.internal(w, err)
 		return
 	}
-	ids := make([]any, len(bets))
-	marks := make([]string, len(bets))
-	for i, b := range bets {
-		ids[i], marks[i] = b.ID, "?"
-	}
-
-	// 一次下分扣除總額（交易紀錄的 ref_id 為第一張注單）
-	orderID, result, balAfter, err := s.platformTransfer(bg, ai.UserID, account, opWithdraw, total, s.clientIP(r), srcLotteryBet, bets[0].ID, true)
-	status := betFailed
-	switch {
-	case err != nil:
-	case result == orderSuccess:
-		status = betActive
-	case result == orderUnknown:
-		status = betUnknown
-	}
-	if _, uerr := s.db.ExecContext(bg, `UPDATE lottery_bets SET status = ?, bet_order_id = ? WHERE id IN (`+strings.Join(marks, ",")+`)`,
-		append([]any{status, nullStr(orderID)}, ids...)...); uerr != nil {
-		s.log.Error("lottery bet update", "bets", ids, "err", uerr)
-	}
-	switch {
-	case err != nil:
-		s.internal(w, err)
-	case status == betActive:
-		s.log.Info("lottery bet", "bets", ids, "account", account, "period", p.Period, "type", betType,
-			"selections", strings.Join(selections, " "), "amount_each", n, "total", formatCents(total))
-		s.ok(w, map[string]any{"bets": bets, "bet": bets[0], "total": formatCents(total), "balance": balAfter})
-	case status == betUnknown:
-		s.fail(w, apiError{http.StatusBadGateway, CodeTransferUnknown, "投注扣分結果確認中，請稍後到「我的投注」查看，請勿重複投注", 0})
-	default:
-		s.fail(w, apiError{http.StatusBadGateway, CodeTransferRejected, "投注扣分失敗，請稍後再試", 0})
-	}
+	s.log.Info("lottery bet", "bets", len(bets), "account", account, "period", p.Period, "type", betType,
+		"selections", strings.Join(selections, " "), "amount_each", n, "total", formatCents(total))
+	s.ok(w, map[string]any{"bets": bets, "bet": bets[0], "total": formatCents(total), "balance": formatCents(newBal)})
 }
 
 // handleCancelBet 取消投注（停止投注前），退回投注金額
@@ -838,13 +804,6 @@ func (s *Server) handleCancelBet(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, *e)
 		return
 	}
-	unlock, lerr := s.lockUser(ctx, ai.UserID)
-	if lerr != nil {
-		s.fail(w, *lerr)
-		return
-	}
-	defer unlock()
-
 	var (
 		period, account, amount string
 		status                  int
@@ -873,39 +832,36 @@ func (s *Server) handleCancelBet(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, fmt.Errorf("bad bet amount %q", amount))
 		return
 	}
+	// 注單改為已取消與退點在同一個交易
 	bg := context.WithoutCancel(ctx)
-	res, err := s.db.ExecContext(bg, `UPDATE lottery_bets SET status = ? WHERE id = ? AND status = ?`, betCancelling, betID, betActive)
+	tx, err := s.db.BeginTx(bg, nil)
 	if err != nil {
 		s.internal(w, err)
 		return
 	}
+	res, err := tx.ExecContext(bg, `UPDATE lottery_bets SET status = ? WHERE id = ? AND user_id = ? AND status = ?`, betCancelled, betID, ai.UserID, betActive)
+	if err != nil {
+		_ = tx.Rollback()
+		s.internal(w, err)
+		return
+	}
 	if n, _ := res.RowsAffected(); n == 0 {
+		_ = tx.Rollback()
 		s.fail(w, errLotteryNoCancel)
 		return
 	}
-	orderID, result, balAfter, err := s.platformTransfer(bg, ai.UserID, account, opDeposit, cents, s.clientIP(r), srcLotteryCancel, betID, true)
-	next := betActive // 平台拒絕：注單維持有效
-	switch {
-	case err != nil:
-	case result == orderSuccess:
-		next = betCancelled
-	case result == orderUnknown:
-		next = betUnknown
-	}
-	if _, uerr := s.db.ExecContext(bg, `UPDATE lottery_bets SET status = ?, refund_order_id = COALESCE(?, refund_order_id) WHERE id = ?`,
-		next, nullStr(orderID), betID); uerr != nil {
-		s.log.Error("lottery cancel update", "bet", betID, "err", uerr)
-	}
-	switch {
-	case err != nil:
+	newBal, _, err := walletChange(bg, tx, ai.UserID, cents, "lottery_cancel", "lottery", strconv.FormatInt(betID, 10))
+	if err != nil {
+		_ = tx.Rollback()
 		s.internal(w, err)
-	case next == betCancelled:
-		s.ok(w, map[string]any{"id": betID, "status": betCancelled, "balance": balAfter})
-	case next == betUnknown:
-		s.fail(w, apiError{http.StatusBadGateway, CodeTransferUnknown, "取消退回結果確認中，請稍後查看餘額與交易紀錄", 0})
-	default:
-		s.fail(w, apiError{http.StatusBadGateway, CodeTransferRejected, "取消失敗，注單仍有效，請稍後再試", 0})
+		return
 	}
+	if err := tx.Commit(); err != nil {
+		s.internal(w, err)
+		return
+	}
+	_ = account
+	s.ok(w, map[string]any{"id": betID, "status": betCancelled, "balance": formatCents(newBal)})
 }
 
 // handleMyBets 我的投注：?period=yyyyMMdd&page=&size=

@@ -72,11 +72,40 @@ interface ApiService {
     @GET("api/v1/wallet/options")
     suspend fun walletOptions(): Response<ApiResponse<WalletOptions>>
 
-    @POST("api/v1/wallet/deposit")
-    suspend fun deposit(@Body req: TransferReq): Response<ApiResponse<TransferResp>>
+    /** TiGame 內點數全部轉回主帳戶 */
+    @POST("api/v1/wallet/recall")
+    suspend fun recall(): Response<ApiResponse<RecallResp>>
 
-    @POST("api/v1/wallet/withdraw")
-    suspend fun withdraw(@Body req: TransferReq): Response<ApiResponse<TransferResp>>
+    /** TiGame 遊戲內點數 */
+    @GET("api/v1/wallet/tigame")
+    suspend fun tigameBalance(): Response<ApiResponse<BalanceResp>>
+
+    @POST("api/v1/deposits")
+    suspend fun createDeposit(@Body req: DepositReq): Response<ApiResponse<Deposit>>
+
+    @GET("api/v1/deposits")
+    suspend fun myDeposits(
+        @Query("status") status: Int?, @Query("date") date: String?, @Query("page") page: Int, @Query("size") size: Int
+    ): Response<ApiResponse<DepositPage>>
+
+    @POST("api/v1/deposits/{id}/cancel")
+    suspend fun cancelDeposit(@Path("id") id: Long): Response<ApiResponse<Any>>
+
+    // ---- 管理 APP ----
+    @GET("api/v1/admin/me")
+    suspend fun adminMe(): Response<ApiResponse<AdminMe>>
+
+    @GET("api/v1/admin/deposits")
+    suspend fun adminDeposits(
+        @Query("status") status: Int?, @Query("account") account: String?, @Query("date") date: String?,
+        @Query("page") page: Int, @Query("size") size: Int
+    ): Response<ApiResponse<DepositPage>>
+
+    @POST("api/v1/admin/deposits/{id}/approve")
+    suspend fun approveDeposit(@Path("id") id: Long): Response<ApiResponse<Any>>
+
+    @POST("api/v1/admin/deposits/{id}/reject")
+    suspend fun rejectDeposit(@Path("id") id: Long, @Body req: RejectReq): Response<ApiResponse<Any>>
 
     /** type 0=全部 2=上分 3=下分；status -1=全部；from/to = yyyy-MM-dd（台灣日期，含當天） */
     @GET("api/v1/wallet/orders")

@@ -122,13 +122,29 @@ func (s *Server) handleGameLaunch(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, errGameUnavailable)
 		return
 	}
+	// TiGame：進入遊戲前把主帳戶點數全部轉入遊戲（離開時由 APP 呼叫 /wallet/recall 轉回）
+	var moved int64
+	if company == companyTigame {
+		unlock, lerr := s.lockUserWait(ctx, ai.UserID)
+		if lerr != nil {
+			s.fail(w, *lerr)
+			return
+		}
+		m, e := s.tigameIn(context.WithoutCancel(ctx), ai.UserID, account, s.clientIP(r))
+		unlock()
+		if e != nil {
+			s.fail(w, *e)
+			return
+		}
+		moved = m
+	}
 	u, err := s.launchURL(ctx, company, account, gameID)
 	if err != nil {
 		s.log.Error("game launch", "company", company, "code", code, "kind", gameID, "account", account, "err", err)
 		s.fail(w, errGameUnavailable)
 		return
 	}
-	s.ok(w, map[string]any{"url": u, "online": online, "orientation": orient, "company": company})
+	s.ok(w, map[string]any{"url": u, "online": online, "orientation": orient, "company": company, "transferred": formatCents(moved)})
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }

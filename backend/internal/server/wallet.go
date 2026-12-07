@@ -38,7 +38,7 @@ var (
 	amountRe = regexp.MustCompile(`^(0|[1-9][0-9]{0,8})(\.[0-9]{1,2})?$`)
 
 	errInvalidAmount   = apiError{http.StatusBadRequest, CodeInvalidAmount, "金額格式錯誤（最多兩位小數）", 0}
-	errDepositOption   = apiError{http.StatusBadRequest, CodeInvalidAmount, "上分金額只能選擇指定的選項", 0}
+	errDepositOption   = apiError{http.StatusBadRequest, CodeInvalidAmount, "儲值金額只能選擇指定的選項", 0}
 	errInsufficient    = apiError{http.StatusBadRequest, CodeInsufficientBalance, "下分金額超過目前遊戲餘額", 0}
 	errTransferBusy    = apiError{http.StatusConflict, CodeTransferBusy, "上一筆交易處理中，請稍候", 0}
 	errTransferUnknown = apiError{http.StatusBadGateway, CodeTransferUnknown, "交易結果確認中，請稍後查看餘額與交易紀錄，請勿重複操作", 0}

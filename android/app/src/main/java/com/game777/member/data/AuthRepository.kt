@@ -10,6 +10,7 @@ import com.game777.member.security.PowSolver
 import java.math.BigDecimal
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -262,24 +263,78 @@ class AuthRepository(
     suspend fun depositOptions(): List<Int> =
         depositOptionsCache ?: api.require { walletOptions() }.depositOptions.also { depositOptionsCache = it }
 
-    /** 上分（s=2）；成功後以回傳的餘額更新畫面 */
-    suspend fun deposit(amount: BigDecimal): TransferResp = transfer { deposit(TransferReq(amount.toPlainString())) }
+    // ---------- TiGame 轉點 / 儲值 / 管理 ----------
 
-    /** 下分（s=3）；後端會再次檢查不可超過平台餘額 */
-    suspend fun withdraw(amount: BigDecimal): TransferResp = transfer { withdraw(TransferReq(amount.toPlainString())) }
+    /** 不隨畫面結束的工作（例如離開遊戲後把點數轉回主帳戶） */
+    val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
 
-    private suspend fun transfer(block: suspend ApiService.() -> retrofit2.Response<ApiResponse<TransferResp>>): TransferResp {
-        try {
-            val r = api.require(block)
-            if (r.balance != null) _balance.value = BalanceState(value = r.balance, updatedAt = System.currentTimeMillis())
-            else refreshBalance()
-            return r
-        } catch (e: ApiException) {
-            // 失敗或結果未知時餘額都可能已變動，重新查一次
-            if (e.code != ErrorCode.INVALID_AMOUNT && e.code != ErrorCode.TRANSFER_BUSY) refreshBalance()
-            throw e
-        }
+    /** 把 TiGame 遊戲內點數全部轉回主帳戶，並更新畫面上的點數 */
+    suspend fun recallTigame(): RecallResp? {
+        if (tokens.accessToken == null) return null
+        val r = runCatching { api.require { recall() } }.getOrNull()
+        if (r != null) _balance.value = BalanceState(value = r.balance, updatedAt = System.currentTimeMillis())
+        return r
     }
+
+    /** 離開遊戲後在背景把點數轉回（畫面已關閉也會完成） */
+    fun recallAfterGame() {
+        appScope.launch { recallTigame(); refreshBalance() }
+    }
+
+    suspend fun tigameBalance(): BigDecimal = api.require { tigameBalance() }.balance
+
+    suspend fun createDeposit(amount: Int): Deposit =
+        api.require { createDeposit(DepositReq(amount.toString())) }.also { trackPending(it.id) }
+
+    // ---------- 儲值審核結果自動通知 ----------
+
+    /** 待審核的儲值單號（審核後自動更新主帳戶點數並通知） */
+    private val knownPending = mutableSetOf<Long>()
+    private var pendingLoaded = false
+
+    /** 儲值申請被審核（通過或拒絕）時發出 */
+    val depositEvents = kotlinx.coroutines.flow.MutableSharedFlow<Deposit>(extraBufferCapacity = 8)
+
+    @Synchronized private fun trackPending(id: Long) { knownPending.add(id); pendingLoaded = true }
+
+    /**
+     * 檢查待審核的儲值是否已被審核：通過 → 更新主帳戶點數並發出通知；拒絕 → 發出通知。
+     * 沒有待審核的申請時不查詢伺服器。
+     */
+    suspend fun pollDeposits() {
+        if (tokens.accessToken == null) {
+            synchronized(this) { knownPending.clear(); pendingLoaded = false }
+            return
+        }
+        if (synchronized(this) { pendingLoaded && knownPending.isEmpty() }) return
+        val r = runCatching { api.require { myDeposits(null, null, 1, 20) } }.getOrNull() ?: return
+        val reviewed = mutableListOf<Deposit>()
+        synchronized(this) {
+            if (pendingLoaded) reviewed += r.items.filter { it.id in knownPending && it.status != DepositStatus.PENDING }
+            knownPending.clear()
+            knownPending.addAll(r.items.filter { it.status == DepositStatus.PENDING }.map { it.id })
+            pendingLoaded = true
+        }
+        if (reviewed.any { it.status == DepositStatus.APPROVED }) refreshBalance()
+        reviewed.filter { it.status != DepositStatus.CANCELLED }.forEach { depositEvents.tryEmit(it) }
+    }
+
+    suspend fun myDeposits(status: Int?, date: String?, page: Int, size: Int = 20): DepositPage =
+        api.require { myDeposits(status, date, page, size) }
+
+    suspend fun cancelDeposit(id: Long) {
+        api.call { cancelDeposit(id) }
+        synchronized(this) { knownPending.remove(id) }
+    }
+
+    suspend fun adminMe(): AdminMe = api.require { adminMe() }
+
+    suspend fun adminDeposits(status: Int?, account: String?, date: String?, page: Int, size: Int = 20): DepositPage =
+        api.require { adminDeposits(status, account, date, page, size) }
+
+    suspend fun approveDeposit(id: Long) { api.call { approveDeposit(id) } }
+
+    suspend fun rejectDeposit(id: Long, reason: String) { api.call { rejectDeposit(id, RejectReq(reason)) } }
 
     suspend fun walletOrders(type: Int, status: Int, from: String?, to: String?, page: Int, size: Int = 20): WalletOrderPage =
         api.require { walletOrders(type, status, from, to, page, size) }
@@ -352,5 +407,6 @@ class AuthRepository(
         tokens.clear()
         _balance.value = BalanceState()
         depositOptionsCache = null
+        synchronized(this) { knownPending.clear(); pendingLoaded = false }
     }
 }

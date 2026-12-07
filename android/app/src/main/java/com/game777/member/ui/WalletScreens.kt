@@ -41,174 +41,7 @@ private val intFormat = DecimalFormat("#,##0")
 private val amountInputRe = Regex("""^\d{0,9}(\.\d{0,2})?$""")
 
 // ======================================================================
-// 上分 / 下分
 // ======================================================================
-
-@Composable
-fun WalletScreen(onOrders: () -> Unit, onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
-    val repo = appRepo()
-    val scope = rememberCoroutineScope()
-    val bal by repo.balance.collectAsState()
-    var tab by rememberSaveable { mutableIntStateOf(0) } // 0=上分 1=下分
-    var options by remember { mutableStateOf<List<Int>>(emptyList()) }
-    var optionsError by remember { mutableStateOf<String?>(null) }
-    var selected by rememberSaveable { mutableStateOf<Int?>(null) }
-    var input by rememberSaveable { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var confirm by remember { mutableStateOf<Pair<Int, BigDecimal>?>(null) } // (類型, 金額)
-    var result by remember { mutableStateOf<TransferResp?>(null) }
-    var unknown by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(Unit) {
-        repo.refreshBalance()
-        try {
-            options = repo.depositOptions()
-        } catch (e: Throwable) {
-            optionsError = friendlyError(e)
-        }
-    }
-
-    // 下分輸入檢查：格式、> 0、不可超過目前餘額
-    val withdrawAmount = input.toBigDecimalOrNull()
-    val balanceValue = bal.value
-    val withdrawError = when {
-        input.isEmpty() -> null
-        withdrawAmount == null || withdrawAmount.signum() <= 0 -> "請輸入大於 0 的金額"
-        balanceValue != null && withdrawAmount > balanceValue -> "下分金額超過目前遊戲餘額（${formatMoney(balanceValue)}）"
-        else -> null
-    }
-
-    fun submit(type: Int, amount: BigDecimal) {
-        busy = true
-        error = null
-        scope.launch {
-            try {
-                result = if (type == OrderType.DEPOSIT) repo.deposit(amount) else repo.withdraw(amount)
-                if (type == OrderType.DEPOSIT) selected = null else input = ""
-            } catch (e: ApiException) {
-                if (e.code == ErrorCode.TRANSFER_UNKNOWN) unknown = e.message else error = friendlyError(e)
-            } catch (e: Throwable) {
-                error = friendlyError(e)
-            } finally {
-                busy = false
-            }
-        }
-    }
-
-    MainScaffold(title = MainSection.Wallet.title, current = MainSection.Wallet, onNavigate = onNavigate, onLogout = onLogout) { pad ->
-        Column(
-            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // 上方：目前遊戲餘額
-            Card(colors = CardDefaults.cardColors(containerColor = BrandLight)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(repo.currentAccount.orEmpty(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    BalanceRow(large = true)
-                }
-            }
-
-            TabRow(selectedTabIndex = tab) {
-                listOf("上分", "下分").forEachIndexed { i, t ->
-                    Tab(selected = tab == i, onClick = { tab = i; error = null }, text = { Text(t, fontWeight = FontWeight.Bold) })
-                }
-            }
-
-            if (tab == 0) {
-                Text("選擇上分金額", style = MaterialTheme.typography.titleSmall)
-                if (optionsError != null) ErrorText(optionsError)
-                options.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { v ->
-                            val on = selected == v
-                            OutlinedCard(
-                                onClick = { selected = v; error = null },
-                                enabled = !busy,
-                                border = BorderStroke(if (on) 2.dp else 1.dp, if (on) Brand else MaterialTheme.colorScheme.outlineVariant),
-                                colors = CardDefaults.outlinedCardColors(containerColor = if (on) BrandLight else MaterialTheme.colorScheme.surface),
-                                modifier = Modifier.weight(1f).height(64.dp)
-                            ) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text(intFormat.format(v), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = if (on) Brand else TextStrong)
-                                }
-                            }
-                        }
-                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-                ErrorText(error)
-                LoadingButton(
-                    text = selected?.let { "確認上分 ${intFormat.format(it)}" } ?: "請選擇金額",
-                    loading = busy, loadingText = "上分處理中…", enabled = selected != null
-                ) { selected?.let { confirm = OrderType.DEPOSIT to BigDecimal(it) } }
-            } else {
-                Text("輸入下分金額", style = MaterialTheme.typography.titleSmall)
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { v -> if (amountInputRe.matches(v)) { input = v; error = null } },
-                    label = { Text("下分金額") },
-                    placeholder = { Text("最多兩位小數") },
-                    singleLine = true,
-                    enabled = !busy,
-                    isError = withdrawError != null,
-                    supportingText = { Text(withdrawError ?: (balanceValue?.let { "可下分：${formatMoney(it)}" } ?: "請先更新餘額")) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    trailingIcon = {
-                        TextButton(
-                            onClick = { balanceValue?.let { input = it.setScale(2, RoundingMode.DOWN).stripTrailingZeros().toPlainString() } },
-                            enabled = !busy && balanceValue != null && balanceValue.signum() > 0
-                        ) { Text("全部") }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                ErrorText(error)
-                LoadingButton(
-                    text = "確認下分",
-                    loading = busy, loadingText = "下分處理中…",
-                    enabled = withdrawAmount != null && withdrawAmount.signum() > 0 && withdrawError == null && balanceValue != null && !bal.loading
-                ) { withdrawAmount?.let { confirm = OrderType.WITHDRAW to it } }
-            }
-
-            TextButton(onClick = onOrders, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("查看交易紀錄 ›") }
-        }
-    }
-
-    confirm?.let { (type, amount) ->
-        val name = if (type == OrderType.DEPOSIT) "上分" else "下分"
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text("確認$name") },
-            text = { Text("帳號：${repo.currentAccount}\n$name 金額：${formatMoney(amount)}") },
-            confirmButton = { TextButton(onClick = { confirm = null; submit(type, amount) }) { Text("確認$name") } },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("取消") } }
-        )
-    }
-    result?.let { r ->
-        AlertDialog(
-            onDismissRequest = { result = null },
-            title = { Text(if (r.type == OrderType.DEPOSIT) "上分成功" else "下分成功") },
-            text = {
-                Text(buildString {
-                    append("金額：${formatMoney(r.amount)}\n")
-                    r.balance?.let { append("目前餘額：${formatMoney(it)}\n") }
-                    append("單號：${r.orderId}")
-                })
-            },
-            confirmButton = { TextButton(onClick = { result = null }) { Text("確定") } }
-        )
-    }
-    unknown?.let { msg ->
-        AlertDialog(
-            onDismissRequest = { unknown = null },
-            title = { Text("交易確認中") },
-            text = { Text(msg) },
-            confirmButton = { TextButton(onClick = { unknown = null; onOrders() }) { Text("查看交易紀錄") } },
-            dismissButton = { TextButton(onClick = { unknown = null }) { Text("關閉") } }
-        )
-    }
-}
 
 // ======================================================================
 // 交易紀錄查詢
@@ -223,6 +56,9 @@ private enum class DateRange(val label: String) { Today("今天"), Week("近 7 �
 
 /** 交易來源（wallet_orders.source） */
 fun orderSourceName(s: String?) = when (s) {
+    "tigame_in" -> "主帳戶 → TiGame（進入遊戲）"
+    "tigame_out" -> "TiGame → 主帳戶（離開遊戲）"
+    "manual" -> "舊版手動上下分"
     "lottery_bet" -> "彩票投注"
     "lottery_cancel" -> "彩票取消退回"
     "lottery_win" -> "彩票中獎派彩"
@@ -292,10 +128,12 @@ fun OrdersScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // ---- TiGame 遊戲內點數 ----
+            item { TigameBalanceCard() }
             // ---- 篩選 ----
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FilterRow("類型", listOf(0 to "全部", OrderType.DEPOSIT to "上分", OrderType.WITHDRAW to "下分"), type) { type = it }
+                    FilterRow("類型", listOf(0 to "全部", OrderType.DEPOSIT to "轉入遊戲", OrderType.WITHDRAW to "轉回主帳戶"), type) { type = it }
                     FilterRow(
                         "狀態",
                         listOf(-1 to "全部", OrderStatus.SUCCESS to "成功", OrderStatus.FAILED to "失敗", OrderStatus.UNKNOWN to "待確認", OrderStatus.PENDING to "處理中"),
@@ -317,8 +155,8 @@ fun OrdersScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
                 Card(colors = CardDefaults.cardColors(containerColor = BrandLight)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         SummaryCell("筆數", total.toString(), TextStrong, Modifier.weight(1f))
-                        SummaryCell("成功上分", formatMoney(sumDep), Up, Modifier.weight(1.3f))
-                        SummaryCell("成功下分", formatMoney(sumWd), Down, Modifier.weight(1.3f))
+                        SummaryCell("轉入合計", formatMoney(sumDep), Up, Modifier.weight(1.3f))
+                        SummaryCell("轉回合計", formatMoney(sumWd), Down, Modifier.weight(1.3f))
                         TextButton(onClick = { reload++ }, enabled = !loading) { Text("重新整理") }
                     }
                 }
@@ -422,7 +260,7 @@ private fun OrderRow(o: WalletOrder) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = RoundedCornerShape(8.dp), color = if (dep) BrandLight else Color(0xFFFBE3E3)) {
                 Text(
-                    if (dep) "上分" else "下分",
+                    if (dep) "轉入" else "轉回",
                     Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     color = if (dep) Up else Down, fontWeight = FontWeight.Bold
                 )
@@ -446,6 +284,40 @@ private fun OrderRow(o: WalletOrder) {
                 )
                 Text(orderStatusName(o.status), style = MaterialTheme.typography.labelMedium, color = statusColor)
             }
+        }
+    }
+}
+
+/** TiGame 遊戲內點數（正常情況離開遊戲後為 0；若不為 0 可按「轉回主帳戶」） */
+@Composable
+private fun TigameBalanceCard() {
+    val repo = appRepo()
+    val scope = rememberCoroutineScope()
+    var bal by remember { mutableStateOf<BigDecimal?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    suspend fun load() { bal = runCatching { repo.tigameBalance() }.getOrNull() }
+    LaunchedEffect(Unit) { load() }
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("TiGame 遊戲內點數", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(bal?.let { formatMoney(it) } ?: "--", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(msg ?: "進入遊戲時主帳戶整數點數轉入，離開時整數點數轉回（只轉整數，小數不轉）", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            OutlinedButton(onClick = {
+                busy = true
+                scope.launch {
+                    val r = repo.recallTigame()
+                    msg = when {
+                        r == null -> "轉回失敗，請稍後再試"
+                        r.recalled.signum() == 0 -> "遊戲內點數不足 1 點，不需轉回"
+                        else -> "已轉回 ${formatMoney(r.recalled)} 點"
+                    }
+                    load()
+                    busy = false
+                }
+            }, enabled = !busy && (bal ?: BigDecimal.ZERO) >= BigDecimal.ONE) { Text("轉回主帳戶") }
         }
     }
 }

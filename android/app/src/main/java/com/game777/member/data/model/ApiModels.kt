@@ -97,7 +97,8 @@ data class Game(
     val orientation: Int
 )
 
-data class GameLaunch(val url: String, val online: Int, val orientation: Int)
+/** transferred：TiGame 遊戲進入時從主帳戶轉入的點數 */
+data class GameLaunch(val url: String, val online: Int, val orientation: Int, val transferred: java.math.BigDecimal?)
 
 /** 會員在遊戲平台的餘額（用 BigDecimal 避免浮點誤差） */
 data class BalanceResp(val balance: java.math.BigDecimal)
@@ -399,4 +400,39 @@ data class KenoBetPage(
     val items: List<KenoBet>, val total: Int, val page: Int, val size: Int,
     @SerializedName("sum_bet") val sumBet: java.math.BigDecimal,
     @SerializedName("sum_payout") val sumPayout: java.math.BigDecimal
+)
+
+// ---------- 主帳戶 / 儲值 / 管理 ----------
+
+data class RecallResp(val recalled: java.math.BigDecimal, val balance: java.math.BigDecimal)
+
+data class DepositReq(val amount: String)
+data class RejectReq(val reason: String)
+
+object DepositStatus { const val PENDING = 0; const val APPROVED = 1; const val REJECTED = 2; const val CANCELLED = 3 }
+
+data class Deposit(
+    val id: Long,
+    /** 管理端才有 */
+    val account: String?,
+    val amount: java.math.BigDecimal,
+    val status: Int,
+    /** 拒絕原因 */
+    val note: String?,
+    @SerializedName("reviewer_account") val reviewerAccount: String?,
+    @SerializedName("reviewed_at") val reviewedAt: String?,
+    @SerializedName("created_at") val createdAt: String,
+    /** 管理端才有 */
+    val ip: String?
+)
+
+data class DepositPage(
+    val items: List<Deposit>, val total: Int, val page: Int, val size: Int,
+    @SerializedName("sum_approved") val sumApproved: java.math.BigDecimal
+)
+
+data class AdminMe(
+    val account: String,
+    @SerializedName("pending_count") val pendingCount: Int,
+    @SerializedName("pending_amount") val pendingAmount: java.math.BigDecimal
 )

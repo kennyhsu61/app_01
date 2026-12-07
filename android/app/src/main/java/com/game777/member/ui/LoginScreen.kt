@@ -34,7 +34,14 @@ import kotlinx.coroutines.launch
 private val accountPattern = Regex("^[a-zA-Z0-9_]{4,20}$")
 
 @Composable
-fun LoginScreen(onLoggedIn: () -> Unit, onRegister: () -> Unit) {
+fun LoginScreen(
+    onLoggedIn: () -> Unit,
+    onRegister: () -> Unit,
+    allowRegister: Boolean = true,
+    allowPin: Boolean = true,
+    title: String = "歡迎！",
+    notice: String? = null,
+) {
     val repo = appRepo()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -145,9 +152,10 @@ fun LoginScreen(onLoggedIn: () -> Unit, onRegister: () -> Unit) {
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
-                Text("歡迎！", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TextStrong)
+                Text(title, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TextStrong)
                 Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (notice != null) Text(notice, color = MaterialTheme.colorScheme.error, fontSize = 15.sp)
+                if (allowRegister) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("還沒有帳號嗎？", fontSize = 17.sp, color = TextStrong)
                     Text(
                         "立即註冊", fontSize = 17.sp, color = Brand, fontWeight = FontWeight.Medium,
@@ -240,7 +248,7 @@ fun LoginScreen(onLoggedIn: () -> Unit, onRegister: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 QuickLoginButton(R.drawable.ic_fingerprint, "指紋登入", !loading, ::fingerprintLogin)
-                QuickLoginButton(R.drawable.ic_pin, "PIN 登入", !loading, ::openPinLogin)
+                if (allowPin) QuickLoginButton(R.drawable.ic_pin, "PIN 登入", !loading, ::openPinLogin)
             }
         }
     }
