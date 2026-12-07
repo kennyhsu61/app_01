@@ -1,0 +1,521 @@
+package com.game777.member
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.game777.member.data.model.*
+import com.game777.member.ui.*
+import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+// ======================================================================
+// 管理 APP 查詢頁：平台輸贏結算、注單查詢、玩家查詢、新增玩家統計
+// （開獎紀錄直接使用會員 APP 的賽車 / Keno / 每日彩開獎紀錄頁）
+// ======================================================================
+
+private val GAMES = listOf("race" to "競速賽車", "keno" to "Keno", "lottery" to "每日彩")
+private fun gameName(g: String) = GAMES.firstOrNull { it.first == g }?.second ?: g
+private val mdFmt = DateTimeFormatter.ofPattern("MM/dd")
+
+@Composable
+private fun FChip(label: String, on: Boolean, onClick: () -> Unit) = FilterChip(
+    selected = on, onClick = onClick, label = { Text(label) },
+    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand, selectedLabelColor = Color.White)
+)
+
+@Composable
+private fun FilterLine(label: String, content: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        content()
+    }
+}
+
+/** 起訖日期（台灣日期）選擇列 */
+@Composable
+private fun RangeLine(from: String?, to: String?, onChange: (String?, String?) -> Unit) {
+    var pick by remember { mutableStateOf<String?>(null) } // "from" / "to"
+    FilterLine("期間") {
+        FChip(from ?: "起日…", from != null) { pick = "from" }
+        Text("～")
+        FChip(to ?: "迄日…", to != null) { pick = "to" }
+        if (from != null || to != null) TextButton(onClick = { onChange(null, null) }) { Text("預設") }
+    }
+    pick?.let { which ->
+        DayPickerDialog(if (which == "from") from else to, if (which == "from") "起始日期（台灣時間）" else "結束日期（台灣時間）",
+            onDismiss = { pick = null }) { d ->
+            pick = null
+            if (which == "from") onChange(d, to?.takeIf { it >= d }) else onChange(from?.takeIf { it <= d }, d)
+        }
+    }
+}
+
+@Composable
+private fun Stat(label: String, value: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
+    }
+}
+
+private fun profitText(v: BigDecimal) = (if (v.signum() > 0) "+" else "") + formatMoney(v)
+private fun profitColor(v: BigDecimal) = if (v.signum() >= 0) Up else Down
+
+@Composable
+private fun EmptyText(text: String) =
+    Text(text, Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+private fun StatusTag(text: String, color: Color) {
+    Surface(shape = RoundedCornerShape(8.dp), color = color.copy(alpha = 0.14f)) {
+        Text(text, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), color = color, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    }
+}
+
+/** 分頁載入的底部列 */
+@Composable
+private fun PagerFooter(loading: Boolean, shown: Int, total: Int, onMore: () -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+        when {
+            loading -> CircularProgressIndicator(Modifier.size(28.dp))
+            shown < total -> OutlinedButton(onClick = onMore) { Text("載入更多（$shown / $total）") }
+            shown > 0 -> Text("已顯示全部 $total 筆", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 平台輸贏結算（每日 / 每週 / 每月）
+// ---------------------------------------------------------------------
+
+@Composable
+fun AdminReportScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
+    val repo = appRepo()
+    var unit by rememberSaveable { mutableStateOf("day") }
+    var from by rememberSaveable { mutableStateOf<String?>(null) }
+    var to by rememberSaveable { mutableStateOf<String?>(null) }
+    var data by remember { mutableStateOf<AdminReport?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(unit, from, to, reload) {
+        loading = true
+        error = null
+        try { data = repo.adminReport(unit, from, to) } catch (e: Throwable) { error = friendlyError(e) } finally { loading = false }
+    }
+
+    MainScaffold(title = MainSection.AdminReport.title, current = MainSection.AdminReport, onNavigate = onNavigate, onLogout = onLogout) { pad ->
+        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FilterLine("單位") {
+                        listOf("day" to "每日", "week" to "每週", "month" to "每月").forEach { (k, v) -> FChip(v, unit == k) { unit = k } }
+                    }
+                    RangeLine(from, to) { f, t -> from = f; to = t }
+                    Text(
+                        "依下注時間（台灣時間）統計；平台輸贏 = 已開獎投注 − 派彩，正數為平台贏。",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            data?.let { d ->
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = BrandLight)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("${d.from} ～ ${d.to} 合計", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                                TextButton(onClick = { reload++ }, enabled = !loading) { Text("重新整理") }
+                            }
+                            Row {
+                                Stat("平台輸贏", profitText(d.total.profit), Modifier.weight(1f), profitColor(d.total.profit))
+                                Stat("有效投注", formatMoney(d.total.bet), Modifier.weight(1f))
+                                Stat("派彩", formatMoney(d.total.payout), Modifier.weight(1f))
+                            }
+                            Row {
+                                Stat("注單數", "${d.total.count}", Modifier.weight(1f))
+                                Stat("下注人數", "${d.total.players}", Modifier.weight(1f))
+                                Stat("儲值通過", formatMoney(d.deposit), Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+            if (error != null) item { ErrorText(error) }
+            if (loading && data == null) item { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() } }
+            data?.let { d ->
+                if (d.rows.isEmpty()) item { EmptyText("此期間沒有投注") }
+                items(d.rows, key = { it.period }) { row -> ReportRowCard(d.unit, row) }
+            }
+        }
+    }
+}
+
+private fun periodLabel(unit: String, p: String): String = when (unit) {
+    "week" -> runCatching { val d = LocalDate.parse(p); "${p.take(4)} ${d.format(mdFmt)} ～ ${d.plusDays(6).format(mdFmt)}" }.getOrDefault(p)
+    "month" -> p.replace("-", " 年 ") + " 月"
+    else -> runCatching { val d = LocalDate.parse(p); p + "（" + "一二三四五六日"[d.dayOfWeek.value - 1] + "）" }.getOrDefault(p)
+}
+
+@Composable
+private fun ReportRowCard(unit: String, row: ReportRow) {
+    var open by remember { mutableStateOf(false) }
+    OutlinedCard(onClick = { open = !open }, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(periodLabel(unit, row.period), Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                Text(profitText(row.total.profit), color = profitColor(row.total.profit), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            }
+            Row {
+                Stat("有效投注", formatMoney(row.total.bet), Modifier.weight(1f))
+                Stat("派彩", formatMoney(row.total.payout), Modifier.weight(1f))
+                Stat("注單／人數", "${row.total.count}／${row.total.players}", Modifier.weight(1f))
+            }
+            if (row.deposit.signum() > 0) {
+                Text("儲值通過：${formatMoney(row.deposit)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (open) {
+                HorizontalDivider()
+                GAMES.forEach { (g, name) ->
+                    val c = row.games?.get(g)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, Modifier.width(78.dp), fontWeight = FontWeight.Medium)
+                        if (c == null) {
+                            Text("無投注", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            Text(
+                                "投注 ${formatMoney(c.bet)}・派彩 ${formatMoney(c.payout)}・${c.count} 注 ${c.players} 人",
+                                Modifier.weight(1f), style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(profitText(c.profit), color = profitColor(c.profit), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                    }
+                }
+            } else {
+                Text("點一下查看各遊戲", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 注單查詢（輸贏資訊）
+// ---------------------------------------------------------------------
+
+private fun betStatusName(s: Int) = when (s) {
+    0 -> "扣分處理中"; 1 -> "等待開獎"; 2 -> "已取消"; 3 -> "投注失敗"; 4 -> "未中獎"
+    5 -> "中獎"; 6 -> "平局"; 7 -> "取消處理中"; 8 -> "待確認"; else -> "狀態 $s"
+}
+
+private fun betStatusColor(s: Int) = when (s) {
+    1 -> Color(0xFFE08A00); 4 -> Color(0xFF8A8F8C); 5 -> Up; 2, 3 -> Down; else -> Color(0xFF5E6AD2)
+}
+
+private fun betLabel(game: String, b: AdminBet): String = when (game) {
+    "race" -> raceTypeName(b.type) + "：" +
+        if (b.type == "exacta") b.selection.replace("-", " → ") else "${b.selection} 號"
+    "keno" -> when (b.type) {
+        "pick" -> "選號 ${b.selection.split(",").size} 星：${b.selection}" + (b.hits?.let { "（中 $it）" } ?: "")
+        "super" -> "超級號：${b.selection}"
+        else -> kenoTypeName(b.type) + "：" + kenoSideName(b.selection)
+    }
+    else -> lotteryTypeName(b.type) + "：" +
+        if (b.type.startsWith("pick")) b.selection else lotterySideName(b.selection)
+}
+
+@Composable
+fun AdminBetsScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
+    val repo = appRepo()
+    val scope = rememberCoroutineScope()
+    var game by rememberSaveable { mutableStateOf("race") }
+    var status by rememberSaveable { mutableStateOf<Int?>(null) }
+    var date by rememberSaveable { mutableStateOf<String?>(null) }
+    var accountInput by rememberSaveable { mutableStateOf("") }
+    var roundInput by rememberSaveable { mutableStateOf("") }
+    var account by rememberSaveable { mutableStateOf<String?>(null) }
+    var round by rememberSaveable { mutableStateOf<String?>(null) }
+    var showPicker by remember { mutableStateOf(false) }
+    val items = remember { mutableStateListOf<AdminBet>() }
+    var total by remember { mutableIntStateOf(0) }
+    var page by remember { mutableIntStateOf(1) }
+    var summary by remember { mutableStateOf<AdminBetSummary?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+
+    suspend fun fetch(p: Int) {
+        loading = true
+        error = null
+        try {
+            val r = repo.adminBets(game, account, date, round, status, p)
+            if (p == 1) items.clear()
+            items.addAll(r.items)
+            total = r.total; page = r.page; summary = r.summary
+        } catch (e: Throwable) {
+            if (p == 1) { items.clear(); total = 0; summary = null }
+            error = friendlyError(e)
+        } finally {
+            loading = false
+        }
+    }
+    LaunchedEffect(game, status, date, account, round, reload) { fetch(1) }
+
+    MainScaffold(title = MainSection.AdminBets.title, current = MainSection.AdminBets, onNavigate = onNavigate, onLogout = onLogout) { pad ->
+        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FilterLine("遊戲") {
+                        GAMES.forEach { (k, v) -> FChip(v, game == k) { game = k; if (status == 2 && k != "lottery") status = null } }
+                    }
+                    FilterLine("結果") {
+                        FChip("全部", status == null) { status = null }
+                        (listOf(1, 5, 4) + if (game == "lottery") listOf(2) else emptyList()).forEach { s ->
+                            FChip(betStatusName(s), status == s) { status = s }
+                        }
+                    }
+                    FilterLine("日期") {
+                        FChip("全部", date == null) { date = null }
+                        FChip(date ?: "選擇日期…", date != null) { showPicker = true }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = accountInput, onValueChange = { v -> if (v.length <= 20) { accountInput = v.trim(); if (v.isBlank()) account = null } },
+                            label = { Text("會員帳號") }, singleLine = true, modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = roundInput, onValueChange = { v -> if (v.length <= 12 && v.all(Char::isDigit)) { roundInput = v; if (v.isBlank()) round = null } },
+                            label = { Text("期號") }, singleLine = true, modifier = Modifier.weight(1f)
+                        )
+                        Button(onClick = {
+                            account = accountInput.lowercase().takeIf { it.isNotBlank() }
+                            round = roundInput.takeIf { it.isNotBlank() }
+                        }) { Text("搜尋") }
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = BrandLight)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Stat("筆數", "$total", Modifier.weight(1f))
+                            Stat("平台輸贏", summary?.let { profitText(it.profit) } ?: "-", Modifier.weight(1.3f),
+                                summary?.let { profitColor(it.profit) } ?: Color.Unspecified)
+                            TextButton(onClick = { reload++ }, enabled = !loading) { Text("重新整理") }
+                        }
+                        Row {
+                            Stat("有效投注", summary?.let { formatMoney(it.bet) } ?: "-", Modifier.weight(1f))
+                            Stat("已開獎投注", summary?.let { formatMoney(it.settled) } ?: "-", Modifier.weight(1f))
+                            Stat("派彩", summary?.let { formatMoney(it.payout) } ?: "-", Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+            if (error != null) item { ErrorText(error) }
+            if (!loading && error == null && items.isEmpty()) item { EmptyText("查無注單") }
+            items(items, key = { it.id }) { b -> AdminBetRow(game, b) }
+            item { PagerFooter(loading, items.size, total) { scope.launch { fetch(page + 1) } } }
+        }
+    }
+    if (showPicker) DayPickerDialog(date, "下注日期（台灣時間）", onDismiss = { showPicker = false }) { date = it; showPicker = false }
+}
+
+@Composable
+private fun AdminBetRow(game: String, b: AdminBet) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(b.account, Modifier.weight(1f), fontWeight = FontWeight.Bold, color = Brand)
+                StatusTag(betStatusName(b.status), betStatusColor(b.status))
+            }
+            Text(betLabel(game, b), fontWeight = FontWeight.Medium)
+            Row {
+                Stat("投注", formatMoney(b.amount), Modifier.weight(1f))
+                Stat(if (game == "keno" && b.type == "pick") "最高賠率" else "賠率", oddsText(b.odds), Modifier.weight(1f))
+                Stat("派彩", formatMoney(b.payout), Modifier.weight(1f), if (b.payout.signum() > 0) Up else Color.Unspecified)
+            }
+            Text(
+                "期號 ${b.round}・${depTime(b.createdAt)}・#${b.id}" + (b.ip?.takeIf { it.isNotEmpty() }?.let { "・$it" } ?: ""),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 玩家查詢
+// ---------------------------------------------------------------------
+
+@Composable
+fun AdminUsersScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
+    val repo = appRepo()
+    val scope = rememberCoroutineScope()
+    var input by rememberSaveable { mutableStateOf("") }
+    var account by rememberSaveable { mutableStateOf<String?>(null) }
+    var from by rememberSaveable { mutableStateOf<String?>(null) }
+    var to by rememberSaveable { mutableStateOf<String?>(null) }
+    val items = remember { mutableStateListOf<AdminUser>() }
+    var total by remember { mutableIntStateOf(0) }
+    var page by remember { mutableIntStateOf(1) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+
+    suspend fun fetch(p: Int) {
+        loading = true
+        error = null
+        try {
+            val r = repo.adminUsers(account, from, to, p)
+            if (p == 1) items.clear()
+            items.addAll(r.items)
+            total = r.total; page = r.page
+        } catch (e: Throwable) {
+            error = friendlyError(e)
+        } finally {
+            loading = false
+        }
+    }
+    LaunchedEffect(account, from, to, reload) { fetch(1) }
+
+    MainScaffold(title = MainSection.AdminUsers.title, current = MainSection.AdminUsers, onNavigate = onNavigate, onLogout = onLogout) { pad ->
+        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = input, onValueChange = { v -> if (v.length <= 20) { input = v.trim(); if (v.isBlank()) account = null } },
+                            label = { Text("帳號（開頭符合）") }, singleLine = true, modifier = Modifier.weight(1f)
+                        )
+                        Button(onClick = { account = input.lowercase().takeIf { it.isNotBlank() } }) { Text("搜尋") }
+                    }
+                    RangeLine(from, to) { f, t -> from = f; to = t }
+                    Text("期間為帳號建立日期；不選則顯示全部玩家", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = BrandLight)) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Stat("符合的帳號", "$total", Modifier.weight(1f))
+                        TextButton(onClick = { reload++ }, enabled = !loading) { Text("重新整理") }
+                    }
+                }
+            }
+            if (error != null) item { ErrorText(error) }
+            if (!loading && error == null && items.isEmpty()) item { EmptyText("查無玩家") }
+            items(items, key = { it.id }) { u -> AdminUserRow(u) }
+            item { PagerFooter(loading, items.size, total) { scope.launch { fetch(page + 1) } } }
+        }
+    }
+}
+
+@Composable
+private fun AdminUserRow(u: AdminUser) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(u.account, Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Brand)
+                if (u.role == 1) StatusTag("管理員", Color(0xFF5E6AD2))
+                if (u.status == 1) StatusTag("正常", Up) else StatusTag("停用", Down)
+            }
+            Row {
+                Stat("主帳戶點數", formatMoney(u.balance), Modifier.weight(1f))
+                Stat("會員編號", "#${u.id}", Modifier.weight(1f))
+            }
+            val sub = MaterialTheme.typography.bodySmall
+            val gray = MaterialTheme.colorScheme.onSurfaceVariant
+            Text("建立時間：${depTime(u.createdAt)}" + (u.registerIp?.takeIf { it.isNotEmpty() }?.let { "（$it）" } ?: ""), style = sub, color = gray)
+            Text(
+                "最後登入：" + (u.lastLoginAt?.let { depTime(it) + (u.lastLoginIp?.takeIf { ip -> ip.isNotEmpty() }?.let { ip -> "（$ip）" } ?: "") } ?: "尚未登入"),
+                style = sub, color = gray
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// 新增玩家統計（每日 / 每月）
+// ---------------------------------------------------------------------
+
+@Composable
+fun AdminUserStatsScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
+    val repo = appRepo()
+    var unit by rememberSaveable { mutableStateOf("day") }
+    var from by rememberSaveable { mutableStateOf<String?>(null) }
+    var to by rememberSaveable { mutableStateOf<String?>(null) }
+    var data by remember { mutableStateOf<AdminUserStats?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(unit, from, to, reload) {
+        loading = true
+        error = null
+        try { data = repo.adminUserStats(unit, from, to) } catch (e: Throwable) { error = friendlyError(e) } finally { loading = false }
+    }
+
+    MainScaffold(title = MainSection.AdminUserStats.title, current = MainSection.AdminUserStats, onNavigate = onNavigate, onLogout = onLogout) { pad ->
+        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FilterLine("單位") {
+                        listOf("day" to "每日", "month" to "每月").forEach { (k, v) -> FChip(v, unit == k) { unit = k } }
+                    }
+                    RangeLine(from, to) { f, t -> from = f; to = t }
+                    Text("只統計會員帳號（不含管理員），依帳號建立時間（台灣時間）", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            data?.let { d ->
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = BrandLight)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("${d.from} ～ ${d.to}", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                                TextButton(onClick = { reload++ }, enabled = !loading) { Text("重新整理") }
+                            }
+                            Row {
+                                Stat("期間新增", "${d.inRange} 人", Modifier.weight(1f), Up)
+                                Stat("目前全部玩家", "${d.allPlayers} 人", Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+            if (error != null) item { ErrorText(error) }
+            if (loading && data == null) item { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() } }
+            data?.let { d ->
+                if (d.rows.isEmpty()) item { EmptyText("此期間沒有新增玩家") }
+                val max = d.rows.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
+                items(d.rows, key = { it.period }) { r ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(periodLabel(d.unit, r.period), Modifier.width(150.dp), style = MaterialTheme.typography.bodyMedium)
+                        Box(Modifier.weight(1f).height(18.dp)) {
+                            Box(
+                                Modifier.fillMaxHeight().fillMaxWidth(r.count.toFloat() / max)
+                                    .background(Brand.copy(alpha = 0.75f), RoundedCornerShape(4.dp))
+                            )
+                        }
+                        Text("${r.count} 人", Modifier.width(56.dp), textAlign = TextAlign.End, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}

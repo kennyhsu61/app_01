@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import java.text.DecimalFormat
 
 // ======================================================================
-// 管理 APP：審核儲值申請、查詢儲值紀錄。
+// 管理 APP：審核儲值申請、查詢儲值紀錄、開獎紀錄、注單與平台輸贏、玩家資料與新增統計。
 // 只有管理員帳號可使用（登入後向伺服器確認角色；每個管理 API 伺服器也會再檢查）。
 // 只能用帳號密碼或指紋登入（不提供註冊與 PIN）；全程禁止截圖與錄影。
 // ======================================================================
@@ -31,9 +31,22 @@ private object AdminRoutes {
     const val PENDING = "pending"
     const val HISTORY = "history"
     const val BIO_SETUP = "bio_setup"
+    const val REPORT = "report"
+    const val BETS = "bets"
+    const val RACE_HISTORY = "race_history"
+    const val KENO_HISTORY = "keno_history"
+    const val LOTTERY_DRAWS = "lottery_draws"
+    const val USERS = "users"
+    const val USER_STATS = "user_stats"
 }
 
-private val ADMIN_SECTIONS = listOf(MainSection.AdminPending, MainSection.AdminDeposits, MainSection.Fingerprint)
+private val ADMIN_SECTIONS = listOf(
+    MainSection.AdminPending, MainSection.AdminDeposits,
+    MainSection.AdminReport, MainSection.AdminBets,
+    MainSection.RaceHistory, MainSection.KenoHistory, MainSection.LotteryDraws,
+    MainSection.AdminUsers, MainSection.AdminUserStats,
+    MainSection.Fingerprint
+)
 private val adminWhole = DecimalFormat("#,##0")
 
 @Composable
@@ -60,6 +73,13 @@ fun AppNav() {
             MainSection.AdminPending -> toPending()
             MainSection.AdminDeposits -> nav.navigate(AdminRoutes.HISTORY) { launchSingleTop = true }
             MainSection.Fingerprint -> nav.navigate(AdminRoutes.BIO_SETUP) { launchSingleTop = true }
+            MainSection.AdminReport -> nav.navigate(AdminRoutes.REPORT) { launchSingleTop = true }
+            MainSection.AdminBets -> nav.navigate(AdminRoutes.BETS) { launchSingleTop = true }
+            MainSection.RaceHistory -> nav.navigate(AdminRoutes.RACE_HISTORY) { launchSingleTop = true }
+            MainSection.KenoHistory -> nav.navigate(AdminRoutes.KENO_HISTORY) { launchSingleTop = true }
+            MainSection.LotteryDraws -> nav.navigate(AdminRoutes.LOTTERY_DRAWS) { launchSingleTop = true }
+            MainSection.AdminUsers -> nav.navigate(AdminRoutes.USERS) { launchSingleTop = true }
+            MainSection.AdminUserStats -> nav.navigate(AdminRoutes.USER_STATS) { launchSingleTop = true }
             else -> {}
         }
     }
@@ -91,6 +111,13 @@ fun AppNav() {
             }
             composable(AdminRoutes.PENDING) { AdminDepositScreen(MainSection.AdminPending, pendingOnly = true, navigate, logout) }
             composable(AdminRoutes.HISTORY) { AdminDepositScreen(MainSection.AdminDeposits, pendingOnly = false, navigate, logout) }
+            composable(AdminRoutes.REPORT) { AdminReportScreen(navigate, logout) }
+            composable(AdminRoutes.BETS) { AdminBetsScreen(navigate, logout) }
+            composable(AdminRoutes.RACE_HISTORY) { RaceHistoryScreen(onNavigate = navigate, onLogout = logout) }
+            composable(AdminRoutes.KENO_HISTORY) { KenoHistoryScreen(onNavigate = navigate, onLogout = logout) }
+            composable(AdminRoutes.LOTTERY_DRAWS) { LotteryDrawsScreen(onNavigate = navigate, onLogout = logout) }
+            composable(AdminRoutes.USERS) { AdminUsersScreen(navigate, logout) }
+            composable(AdminRoutes.USER_STATS) { AdminUserStatsScreen(navigate, logout) }
             composable(AdminRoutes.BIO_SETUP) {
                 BiometricSetupScreen(first = false, onDone = ::toPending, onNavigate = navigate, onLogout = logout)
             }

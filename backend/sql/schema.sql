@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS users (
   created_at     DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at     DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id),
-  UNIQUE KEY uk_account (account)
+  UNIQUE KEY uk_account (account),
+  KEY idx_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='會員';
 
 -- ----------------------------------------------------------
@@ -219,6 +220,7 @@ CREATE TABLE IF NOT EXISTS lottery_bets (
   settled_at       DATETIME(3)     NULL,
   PRIMARY KEY (id),
   KEY idx_period_status (period, status),
+  KEY idx_created (created_at),
   KEY idx_user (user_id, id),
   KEY idx_payout (payout_status),
   CONSTRAINT fk_lottery_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT
@@ -269,6 +271,7 @@ CREATE TABLE IF NOT EXISTS race_bets (
   settled_at       DATETIME(3)     NULL,
   PRIMARY KEY (id),
   KEY idx_round_status (round_id, status),
+  KEY idx_created (created_at),
   KEY idx_user (user_id, id),
   KEY idx_payout (payout_status),
   CONSTRAINT fk_race_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT
@@ -317,6 +320,7 @@ CREATE TABLE IF NOT EXISTS keno_bets (
   settled_at       DATETIME(3)     NULL,
   PRIMARY KEY (id),
   KEY idx_round_status (round_id, status),
+  KEY idx_created (created_at),
   KEY idx_user (user_id, id),
   KEY idx_payout (payout_status),
   CONSTRAINT fk_keno_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT
@@ -367,6 +371,7 @@ CREATE TABLE IF NOT EXISTS deposit_requests (
   updated_at        DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id),
   KEY idx_status (status, id),
+  KEY idx_reviewed (status, reviewed_at),
   KEY idx_user (user_id, id),
   CONSTRAINT fk_deposit_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='儲值申請';

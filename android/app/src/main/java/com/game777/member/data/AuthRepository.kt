@@ -332,6 +332,16 @@ class AuthRepository(
     suspend fun adminDeposits(status: Int?, account: String?, date: String?, page: Int, size: Int = 20): DepositPage =
         api.require { adminDeposits(status, account, date, page, size) }
 
+    suspend fun adminBets(game: String, account: String?, date: String?, round: String?, status: Int?, page: Int, size: Int = 20): AdminBetPage =
+        api.require { adminBets(game, account, date, round, status, page, size) }
+
+    suspend fun adminReport(unit: String, from: String?, to: String?): AdminReport = api.require { adminReport(unit, from, to) }
+
+    suspend fun adminUsers(account: String?, from: String?, to: String?, page: Int, size: Int = 20): AdminUserPage =
+        api.require { adminUsers(account, from, to, page, size) }
+
+    suspend fun adminUserStats(unit: String, from: String?, to: String?): AdminUserStats = api.require { adminUserStats(unit, from, to) }
+
     suspend fun approveDeposit(id: Long) { api.call { approveDeposit(id) } }
 
     suspend fun rejectDeposit(id: Long, reason: String) { api.call { rejectDeposit(id, RejectReq(reason)) } }

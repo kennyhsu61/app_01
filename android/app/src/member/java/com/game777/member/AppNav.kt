@@ -66,7 +66,7 @@ fun AppNav() {
             MainSection.RaceHistory -> go(Routes.RACE_HISTORY)
             MainSection.RaceBets -> go(Routes.RACE_BETS)
             MainSection.LotteryDraws -> go(Routes.LOTTERY_DRAWS)
-            MainSection.AdminPending, MainSection.AdminDeposits -> {} // 會員 APP 不提供
+            else -> {} // 管理功能：會員 APP 不提供
         }
     }
 

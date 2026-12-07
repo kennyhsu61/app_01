@@ -101,6 +101,24 @@ interface ApiService {
         @Query("page") page: Int, @Query("size") size: Int
     ): Response<ApiResponse<DepositPage>>
 
+    @GET("api/v1/admin/bets")
+    suspend fun adminBets(
+        @Query("game") game: String, @Query("account") account: String?, @Query("date") date: String?,
+        @Query("round") round: String?, @Query("status") status: Int?, @Query("page") page: Int, @Query("size") size: Int
+    ): Response<ApiResponse<AdminBetPage>>
+
+    @GET("api/v1/admin/report")
+    suspend fun adminReport(@Query("unit") unit: String, @Query("from") from: String?, @Query("to") to: String?): Response<ApiResponse<AdminReport>>
+
+    @GET("api/v1/admin/users")
+    suspend fun adminUsers(
+        @Query("account") account: String?, @Query("from") from: String?, @Query("to") to: String?,
+        @Query("page") page: Int, @Query("size") size: Int
+    ): Response<ApiResponse<AdminUserPage>>
+
+    @GET("api/v1/admin/user-stats")
+    suspend fun adminUserStats(@Query("unit") unit: String, @Query("from") from: String?, @Query("to") to: String?): Response<ApiResponse<AdminUserStats>>
+
     @POST("api/v1/admin/deposits/{id}/approve")
     suspend fun approveDeposit(@Path("id") id: Long): Response<ApiResponse<Any>>
 

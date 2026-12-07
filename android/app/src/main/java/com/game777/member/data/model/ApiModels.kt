@@ -436,3 +436,63 @@ data class AdminMe(
     @SerializedName("pending_count") val pendingCount: Int,
     @SerializedName("pending_amount") val pendingAmount: java.math.BigDecimal
 )
+
+// ---------- 管理後台查詢 ----------
+
+data class AdminBet(
+    val id: Long,
+    val account: String,
+    /** 賽車 / Keno 為期號 yyyyMMddNNNN，每日彩為 yyyyMMdd */
+    val round: String,
+    val type: String,
+    val selection: String,
+    val amount: java.math.BigDecimal,
+    val odds: java.math.BigDecimal,
+    val hits: Int?,
+    val status: Int,
+    val payout: java.math.BigDecimal,
+    @SerializedName("created_at") val createdAt: String,
+    val ip: String?
+)
+
+/** bet=有效投注 settled=已開獎投注 payout=派彩 profit=平台輸贏（正數平台贏） */
+data class AdminBetSummary(
+    val bet: java.math.BigDecimal, val settled: java.math.BigDecimal,
+    val payout: java.math.BigDecimal, val profit: java.math.BigDecimal
+)
+
+data class AdminBetPage(val items: List<AdminBet>, val total: Int, val page: Int, val size: Int, val summary: AdminBetSummary)
+
+data class ReportCell(
+    val count: Int, val players: Int,
+    val bet: java.math.BigDecimal, val settled: java.math.BigDecimal,
+    val payout: java.math.BigDecimal, val profit: java.math.BigDecimal
+)
+
+data class ReportRow(val period: String, val games: Map<String, ReportCell>?, val total: ReportCell, val deposit: java.math.BigDecimal)
+
+data class AdminReport(
+    val unit: String, val from: String, val to: String,
+    val rows: List<ReportRow>, val total: ReportCell, val deposit: java.math.BigDecimal
+)
+
+data class AdminUser(
+    val id: Long,
+    val account: String,
+    val status: Int,
+    val role: Int,
+    val balance: java.math.BigDecimal,
+    @SerializedName("register_ip") val registerIp: String?,
+    @SerializedName("last_login_at") val lastLoginAt: String?,
+    @SerializedName("last_login_ip") val lastLoginIp: String?,
+    @SerializedName("created_at") val createdAt: String
+)
+
+data class AdminUserPage(val items: List<AdminUser>, val total: Int, val page: Int, val size: Int)
+
+data class UserStatRow(val period: String, val count: Int)
+
+data class AdminUserStats(
+    val unit: String, val from: String, val to: String, val rows: List<UserStatRow>,
+    @SerializedName("in_range") val inRange: Int, @SerializedName("all_players") val allPlayers: Int
+)

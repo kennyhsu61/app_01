@@ -126,15 +126,17 @@ fun LoadingButton(text: String, loading: Boolean, loadingText: String, enabled: 
 enum class MainSection(val title: String) {
     Games("遊戲清單"), Race("競速賽車"), RaceHistory("賽車結果"), RaceBets("賽車投注紀錄"),
     Keno("Keno 彩票"), KenoHistory("Keno 開獎紀錄"), KenoBets("Keno 投注紀錄"),
-    Lottery("每日彩票"), LotteryDraws("開獎紀錄"),
+    Lottery("每日彩票"), LotteryDraws("每日彩開獎紀錄"),
     Deposit("遊戲儲值"), DepositHistory("儲值紀錄"), Orders("TiGame 轉點紀錄"),
     Fingerprint("指紋登入設定"), Pin("PIN 登入設定"),
     // 管理 APP 專用
-    AdminPending("待審核儲值"), AdminDeposits("儲值紀錄查詢")
+    AdminPending("待審核儲值"), AdminDeposits("儲值紀錄查詢"),
+    AdminReport("平台輸贏結算"), AdminBets("注單查詢"),
+    AdminUsers("玩家查詢"), AdminUserStats("新增玩家統計")
 }
 
 /** 會員 APP 側邊選單顯示的項目 */
-val MEMBER_SECTIONS = MainSection.entries.filter { it != MainSection.AdminPending && it != MainSection.AdminDeposits }
+val MEMBER_SECTIONS = MainSection.entries.filter { !it.name.startsWith("Admin") }
 
 /** 側邊選單項目（管理 APP 會換成自己的清單） */
 val LocalMainSections = staticCompositionLocalOf { MEMBER_SECTIONS }
@@ -214,6 +216,10 @@ fun MainScaffold(
                                 MainSection.RaceBets -> Icon(painterResource(R.drawable.ic_ticket), null)
                                 MainSection.LotteryDraws -> Icon(painterResource(R.drawable.ic_draws), null)
                                 MainSection.Games -> Icon(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(28.dp))
+                                MainSection.AdminReport -> Icon(painterResource(R.drawable.ic_report), null)
+                                MainSection.AdminBets -> Icon(painterResource(R.drawable.ic_ticket), null)
+                                MainSection.AdminUsers -> Icon(painterResource(R.drawable.ic_person), null)
+                                MainSection.AdminUserStats -> Icon(painterResource(R.drawable.ic_person_add), null)
                             }
                         },
                         selected = s == current,

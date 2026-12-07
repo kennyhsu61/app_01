@@ -352,12 +352,13 @@ fun DepositListScreen(
             }
         }
     }
-    if (showPicker) DepositDatePicker(date, onDismiss = { showPicker = false }) { date = it; showPicker = false }
+    if (showPicker) DayPickerDialog(date, "選擇申請日期（台灣時間）", onDismiss = { showPicker = false }) { date = it; showPicker = false }
 }
 
+/** 選擇日期（yyyy-MM-dd，台灣時間，不可選未來日期） */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DepositDatePicker(current: String?, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+fun DayPickerDialog(current: String?, title: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val utc = ZoneOffset.UTC
     val today = LocalDate.now(ZoneOffset.ofHours(8))
     val st = rememberDatePickerState(
@@ -375,6 +376,6 @@ private fun DepositDatePicker(current: String?, onDismiss: () -> Unit, onPick: (
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
     ) {
-        DatePicker(state = st, title = { Text("選擇申請日期（台灣時間）", Modifier.padding(start = 24.dp, top = 16.dp)) }, showModeToggle = false)
+        DatePicker(state = st, title = { Text(title, Modifier.padding(start = 24.dp, top = 16.dp)) }, showModeToggle = false)
     }
 }
