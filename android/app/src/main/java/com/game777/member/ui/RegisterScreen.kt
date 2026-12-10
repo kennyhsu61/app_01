@@ -1,5 +1,6 @@
 package com.game777.member.ui
 
+import com.game777.member.i18n.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,9 +19,9 @@ import kotlinx.coroutines.launch
 private val accountRegex = Regex("^[a-zA-Z0-9_]{4,20}$")
 
 private fun passwordProblem(account: String, pw: String): String? = when {
-    pw.length < 8 -> "密碼至少 8 碼"
-    pw.none { it.isDigit() } || pw.none { it.isLetter() } -> "密碼需同時包含英文字母與數字"
-    account.isNotBlank() && pw.lowercase().contains(account.lowercase()) -> "密碼不可包含帳號"
+    pw.length < 8 -> tr("密碼至少 8 碼")
+    pw.none { it.isDigit() } || pw.none { it.isLetter() } -> tr("密碼需同時包含英文字母與數字")
+    account.isNotBlank() && pw.lowercase().contains(account.lowercase()) -> tr("密碼不可包含帳號")
     else -> null
 }
 
@@ -36,16 +37,16 @@ fun RegisterScreen(onBack: () -> Unit, onRegistered: () -> Unit) {
     var stage by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    val accountErr = if (account.isNotEmpty() && !accountRegex.matches(account)) "帳號需為 4~20 碼英文、數字或底線" else null
+    val accountErr = if (account.isNotEmpty() && !accountRegex.matches(account)) tr("帳號需為 4~20 碼英文、數字或底線") else null
     val pwErr = if (password.isNotEmpty()) passwordProblem(account, password) else null
-    val confirmErr = if (confirm.isNotEmpty() && confirm != password) "兩次輸入的密碼不一致" else null
+    val confirmErr = if (confirm.isNotEmpty() && confirm != password) tr("兩次輸入的密碼不一致") else null
     val canSubmit = account.isNotEmpty() && password.isNotEmpty() && confirm.isNotEmpty() &&
         accountErr == null && pwErr == null && confirmErr == null
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("註冊帳號", fontWeight = FontWeight.Bold) },
-            navigationIcon = { TextButton(onClick = onBack, enabled = !loading) { Text("〈 返回") } }
+            title = { Text(tr("註冊帳號"), fontWeight = FontWeight.Bold) },
+            navigationIcon = { TextButton(onClick = onBack, enabled = !loading) { Text(tr("〈 返回")) } }
         )
     }) { pad ->
         Column(
@@ -53,18 +54,18 @@ fun RegisterScreen(onBack: () -> Unit, onRegistered: () -> Unit) {
         ) {
             OutlinedTextField(
                 value = account, onValueChange = { account = it.take(20) },
-                label = { Text("帳號") }, singleLine = true, enabled = !loading,
+                label = { Text(tr("帳號")) }, singleLine = true, enabled = !loading,
                 isError = accountErr != null,
-                supportingText = { Text(accountErr ?: "4~20 碼英文、數字或底線（不分大小寫）") },
+                supportingText = { Text(accountErr ?: tr("4~20 碼英文、數字或底線（不分大小寫）")) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = password, onValueChange = { password = it.take(64) },
-                label = { Text("密碼") }, singleLine = true, enabled = !loading,
+                label = { Text(tr("密碼")) }, singleLine = true, enabled = !loading,
                 isError = pwErr != null,
-                supportingText = { Text(pwErr ?: "8~64 碼，需同時包含英文字母與數字") },
+                supportingText = { Text(pwErr ?: tr("8~64 碼，需同時包含英文字母與數字")) },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth()
@@ -72,7 +73,7 @@ fun RegisterScreen(onBack: () -> Unit, onRegistered: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = confirm, onValueChange = { confirm = it.take(64) },
-                label = { Text("確認密碼") }, singleLine = true, enabled = !loading,
+                label = { Text(tr("確認密碼")) }, singleLine = true, enabled = !loading,
                 isError = confirmErr != null,
                 supportingText = { confirmErr?.let { Text(it) } },
                 visualTransformation = PasswordVisualTransformation(),
@@ -82,7 +83,7 @@ fun RegisterScreen(onBack: () -> Unit, onRegistered: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             ErrorText(error)
             Spacer(Modifier.height(16.dp))
-            LoadingButton("建立帳號", loading, stage, enabled = canSubmit) {
+            LoadingButton(tr("建立帳號"), loading, stage, enabled = canSubmit) {
                 error = null
                 loading = true
                 scope.launch {

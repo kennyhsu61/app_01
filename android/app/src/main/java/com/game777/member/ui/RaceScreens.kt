@@ -1,5 +1,6 @@
 package com.game777.member.ui
 
+import com.game777.member.i18n.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,12 +65,12 @@ fun CarBadge(car: Int, size: Dp = 26.dp, dim: Boolean = false) {
 }
 
 private fun raceBetStatusName(b: RaceBet) = when (b.status) {
-    0 -> "扣分處理中"
-    1 -> "等待開賽"
-    3 -> "投注失敗"
-    4 -> "未中獎"
-    5 -> when (b.payoutStatus) { 2 -> "中獎・已派彩"; 3 -> "中獎・派彩確認中"; else -> "中獎・派彩中" }
-    else -> "待確認"
+    0 -> tr("扣分處理中")
+    1 -> tr("等待開賽")
+    3 -> tr("投注失敗")
+    4 -> tr("未中獎")
+    5 -> when (b.payoutStatus) { 2 -> tr("中獎・已派彩"); 3 -> tr("中獎・派彩確認中"); else -> tr("中獎・派彩中") }
+    else -> tr("待確認")
 }
 
 private fun raceBetStatusColor(s: Int) = when (s) {
@@ -79,7 +80,7 @@ private fun raceBetStatusColor(s: Int) = when (s) {
     else -> Color(0xFFE08A00)
 }
 
-fun raceTypeName(t: String) = if (t == "exacta") "連贏" else "獨贏"
+fun raceTypeName(t: String) = if (t == "exacta") tr("連贏") else tr("獨贏")
 
 // ======================================================================
 // 競速賽車：比賽畫面 + 投注
@@ -168,7 +169,7 @@ fun RaceScreen(onHistory: () -> Unit, onBets: () -> Unit, onNavigate: (MainSecti
                         prepTo = round?.let { isoMs(it.raceAt) } ?: 0L,
                     )
                     if (phase == RacePhase.Racing && sim == null) {
-                        Text("比賽資料載入中…", Modifier.align(Alignment.Center), color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(tr("比賽資料載入中…"), Modifier.align(Alignment.Center), color = Color.White, fontWeight = FontWeight.Bold)
                     }
                     if (phase == RacePhase.Prep) {
                         val left = ((isoMs(round!!.raceAt) - now + 999) / 1000).coerceAtLeast(0)
@@ -184,7 +185,7 @@ fun RaceScreen(onHistory: () -> Unit, onBets: () -> Unit, onNavigate: (MainSecti
             if (shown != null && shown.result.size == RACE_CARS) {
                 item {
                     ResultCard(
-                        shown, i, title = if (shown === round) "本場結果" else "上一場結果",
+                        shown, i, title = if (shown === round) tr("本場結果") else tr("上一場結果"),
                         compact = phase != RacePhase.Result
                     )
                 }
@@ -197,8 +198,8 @@ fun RaceScreen(onHistory: () -> Unit, onBets: () -> Unit, onNavigate: (MainSecti
             }
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onHistory, modifier = Modifier.weight(1f)) { Text("歷史結果") }
-                    OutlinedButton(onClick = onBets, modifier = Modifier.weight(1f)) { Text("我的投注紀錄") }
+                    OutlinedButton(onClick = onHistory, modifier = Modifier.weight(1f)) { Text(tr("歷史結果")) }
+                    OutlinedButton(onClick = onBets, modifier = Modifier.weight(1f)) { Text(tr("我的投注紀錄")) }
                 }
                 Spacer(Modifier.height(16.dp))
             }
@@ -209,22 +210,22 @@ fun RaceScreen(onHistory: () -> Unit, onBets: () -> Unit, onNavigate: (MainSecti
 @Composable
 private fun RaceStatusBar(i: RaceInfo, round: RaceRound?, phase: RacePhase, now: Long, cycleMs: Long) {
     val (label, color, countdown) = when (phase) {
-        RacePhase.Betting -> Triple("投注中", Brand, "停止投注 " + mmss(isoMs(round!!.closeAt) - now))
-        RacePhase.Prep -> Triple("準備起跑", Color(0xFFE08A00), "停止投注")
-        RacePhase.Racing -> Triple("比賽進行中", Down, "")
-        RacePhase.Result -> Triple("比賽結束", Color(0xFF3D7BD9), "下一場 " + mmss(isoMs(round!!.startAt) + cycleMs - now))
-        RacePhase.Waiting -> Triple("等待下一場", Color(0xFF8A8F8C), if (round == null) "開始 " + mmss(isoMs(i.nextStartAt) - now) else "")
+        RacePhase.Betting -> Triple(tr("投注中"), Brand, tr("停止投注 ") + mmss(isoMs(round!!.closeAt) - now))
+        RacePhase.Prep -> Triple(tr("準備起跑"), Color(0xFFE08A00), tr("停止投注"))
+        RacePhase.Racing -> Triple(tr("比賽進行中"), Down, "")
+        RacePhase.Result -> Triple(tr("比賽結束"), Color(0xFF3D7BD9), tr("下一場 ") + mmss(isoMs(round!!.startAt) + cycleMs - now))
+        RacePhase.Waiting -> Triple(tr("等待下一場"), Color(0xFF8A8F8C), if (round == null) tr("開始 ") + mmss(isoMs(i.nextStartAt) - now) else "")
     }
     Card(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp), colors = CardDefaults.cardColors(containerColor = BrandLight)) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        round?.let { "第 ${it.roundId} 場" } ?: "競速賽車",
+                        round?.let { trf("第 {0} 場", it.roundId) } ?: tr("競速賽車"),
                         fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium
                     )
                     Text(
-                        (round?.let { raceTrackName(it.track) + "・" } ?: "") + "8 台賽車同場競速",
+                        (round?.let { raceTrackName(it.track) + "・" } ?: "") + tr("8 台賽車同場競速"),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -254,11 +255,11 @@ private fun ResultCard(r: RaceRound, i: RaceInfo, title: String, compact: Boolea
                 Text("$title・${r.roundId}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (r.late) {
                     Surface(shape = RoundedCornerShape(6.dp), color = Color(0x22E08A00)) {
-                        Text("補開", Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = Color(0xFFE08A00), fontSize = 12.sp)
+                        Text(tr("補開"), Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = Color(0xFFE08A00), fontSize = 12.sp)
                     }
                     Spacer(Modifier.width(6.dp))
                 }
-                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "收合" else "詳細") }
+                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) tr("收合") else tr("詳細")) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 r.result.forEachIndexed { idx, car ->
@@ -270,11 +271,11 @@ private fun ResultCard(r: RaceRound, i: RaceInfo, title: String, compact: Boolea
             }
             if (expanded) {
                 Text(
-                    "${raceTrackName(r.track)}（${raceWhole.format(length)} m）",
+                    trf("{0}（{1} m）", raceTrackName(r.track), raceWhole.format(length)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(Modifier.fillMaxWidth()) {
-                    listOf("名次" to 0.6f, "賽車" to 1.4f, "完賽時間" to 1.2f, "差距" to 0.9f, "平均時速" to 1.2f).forEach { (t, w) ->
+                    listOf(tr("名次") to 0.6f, tr("賽車") to 1.4f, tr("完賽時間") to 1.2f, tr("差距") to 0.9f, tr("平均時速") to 1.2f).forEach { (t, w) ->
                         Text(t, Modifier.weight(w), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -323,8 +324,8 @@ private fun RaceBetPanel(i: RaceInfo, round: RaceRound?, phase: RacePhase, onBet
     val total = amount?.let { it.toLong() * count.coerceAtLeast(1) }
     val amountError = when {
         amountInput.isEmpty() -> null
-        amount == null || amount < i.minBet || amount > i.maxBet -> "每注金額需為 ${i.minBet} ~ ${raceWhole.format(i.maxBet)}"
-        bal.value != null && total != null && BigDecimal(total) > bal.value -> "總金額超過目前遊戲餘額"
+        amount == null || amount < i.minBet || amount > i.maxBet -> trf("每注金額需為 {0} ~ {1}", i.minBet, raceWhole.format(i.maxBet))
+        bal.value != null && total != null && BigDecimal(total) > bal.value -> tr("總金額超過目前遊戲餘額")
         else -> null
     }
     val win = amount?.let { BigDecimal(it).multiply(odds) }
@@ -333,20 +334,20 @@ private fun RaceBetPanel(i: RaceInfo, round: RaceRound?, phase: RacePhase, onBet
     Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             TabRow(selectedTabIndex = tab, containerColor = Color.White) {
-                Tab(selected = tab == 0, onClick = { tab = 0; error = null }, text = { Text("獨贏 1賠${oddsText(i.odds.win)}", fontWeight = FontWeight.Bold) })
-                Tab(selected = tab == 1, onClick = { tab = 1; error = null }, text = { Text("連贏 1賠${oddsText(i.odds.exacta)}", fontWeight = FontWeight.Bold) })
+                Tab(selected = tab == 0, onClick = { tab = 0; error = null }, text = { Text(trf("獨贏 1賠{0}", oddsText(i.odds.win)), fontWeight = FontWeight.Bold) })
+                Tab(selected = tab == 1, onClick = { tab = 1; error = null }, text = { Text(trf("連贏 1賠{0}", oddsText(i.odds.exacta)), fontWeight = FontWeight.Bold) })
             }
             if (tab == 0) {
-                Text("猜第 1 名，可一次選多台（每台一注）", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("猜第 1 名，可一次選多台（每台一注）"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 CarGrid(selected = winCars, disabled = emptyList(), enabled = open) { c ->
                     winCars = if (c in winCars) winCars - c else (winCars + c).sorted()
                     error = null
                 }
             } else {
-                Text("猜第 1 名與第 2 名，順序須正確", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("第 1 名", fontWeight = FontWeight.Bold)
+                Text(tr("猜第 1 名與第 2 名，順序須正確"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("第 1 名"), fontWeight = FontWeight.Bold)
                 CarRow(selected = first, disabled = second, enabled = open) { first = if (first == it) null else it; error = null }
-                Text("第 2 名", fontWeight = FontWeight.Bold)
+                Text(tr("第 2 名"), fontWeight = FontWeight.Bold)
                 CarRow(selected = second, disabled = first, enabled = open) { second = if (second == it) null else it; error = null }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -361,14 +362,14 @@ private fun RaceBetPanel(i: RaceInfo, round: RaceRound?, phase: RacePhase, onBet
             OutlinedTextField(
                 value = amountInput,
                 onValueChange = { v -> if (v.length <= 9 && v.all { it.isDigit() }) { amountInput = v.trimStart('0'); error = null } },
-                label = { Text("每注金額（${i.minBet} ~ ${raceWhole.format(i.maxBet)}）") },
+                label = { Text(trf("每注金額（{0} ~ {1}）", i.minBet, raceWhole.format(i.maxBet))) },
                 singleLine = true,
                 isError = amountError != null,
                 supportingText = {
                     Text(
                         amountError ?: if (amount != null && count > 0)
-                            (if (count > 1) "共 $count 注，總金額 ${raceWhole.format(total)}；" else "") + "每注中獎可得 ${money(win!!)}（含本金）"
-                        else "請選擇賽車並輸入金額"
+                            (if (count > 1) trf("共 {0} 注，總金額 {1}；", count, raceWhole.format(total)) else "") + trf("每注中獎可得 {0}（含本金）", money(win!!))
+                        else tr("請選擇賽車並輸入金額")
                     )
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -377,26 +378,26 @@ private fun RaceBetPanel(i: RaceInfo, round: RaceRound?, phase: RacePhase, onBet
             ErrorText(error)
             LoadingButton(
                 text = when {
-                    !open -> if (phase == RacePhase.Waiting) "等待下一場開放投注" else "本場已停止投注"
+                    !open -> if (phase == RacePhase.Waiting) tr("等待下一場開放投注") else tr("本場已停止投注")
                     // 尚未輸入金額時 total 為 null，不可直接格式化（會閃退）
-                    count > 1 -> "確認投注 $count 注" + (total?.let { "（${raceWhole.format(it)}）" } ?: "")
-                    else -> "確認投注"
+                    count > 1 -> trf("確認投注 {0} 注", count) + (total?.let { trf("（{0}）", raceWhole.format(it)) } ?: "")
+                    else -> tr("確認投注")
                 },
-                loading = busy, loadingText = "投注中…", enabled = canBet
+                loading = busy, loadingText = tr("投注中…"), enabled = canBet
             ) { confirm = true }
         }
     }
 
     if (confirm && amount != null && round != null) {
-        val selText = if (tab == 0) winCars.joinToString("、") { raceCarName(it) } else "第1名 ${raceCarName(first!!)} → 第2名 ${raceCarName(second!!)}"
+        val selText = if (tab == 0) winCars.joinToString(tr("、")) { raceCarName(it) } else trf("第1名 {0} → 第2名 {1}", raceCarName(first!!), raceCarName(second!!))
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("確認投注") },
+            title = { Text(tr("確認投注")) },
             text = {
                 Text(
-                    "場次：${round.roundId}\n玩法：${if (tab == 0) "獨贏" else "連贏"}（1賠${oddsText(odds)}）\n選擇：$selText\n" +
-                        (if (count > 1) "共 $count 注，每注 ${raceWhole.format(amount)}\n" else "") +
-                        "總金額：${raceWhole.format(total)}（將從遊戲餘額扣除）\n每注中獎可得：${money(win!!)}（含本金）"
+                    trf("場次：{0}\n玩法：{1}（1賠{2}）\n選擇：{3}\n", round.roundId, if (tab == 0) tr("獨贏") else tr("連贏"), oddsText(odds), selText) +
+                        (if (count > 1) trf("共 {0} 注，每注 {1}\n", count, raceWhole.format(amount)) else "") +
+                        trf("總金額：{0}（將從遊戲餘額扣除）\n每注中獎可得：{1}（含本金）", raceWhole.format(total), money(win!!))
                 )
             },
             confirmButton = {
@@ -417,28 +418,28 @@ private fun RaceBetPanel(i: RaceInfo, round: RaceRound?, phase: RacePhase, onBet
                             busy = false
                         }
                     }
-                }) { Text("確認投注") }
+                }) { Text(tr("確認投注")) }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(tr("取消")) } }
         )
     }
     done?.takeIf { it.isNotEmpty() }?.let { list ->
         AlertDialog(
             onDismissRequest = { done = null },
-            title = { Text(if (list.size > 1) "投注成功（${list.size} 注）" else "投注成功") },
+            title = { Text(if (list.size > 1) trf("投注成功（{0} 注）", list.size) else tr("投注成功")) },
             text = {
                 Text(
-                    "場次：${list.first().roundId}\n${raceTypeName(list.first().type)}：" +
-                        list.joinToString("、") { selectionLabel(it) } + "\n每注 ${money(list.first().amount)}"
+                    trf("場次：{0}\n{1}：", list.first().roundId, raceTypeName(list.first().type)) +
+                        list.joinToString(tr("、")) { selectionLabel(it) } + trf("\n每注 {0}", money(list.first().amount))
                 )
             },
-            confirmButton = { TextButton(onClick = { done = null }) { Text("確定") } }
+            confirmButton = { TextButton(onClick = { done = null }) { Text(tr("確定")) } }
         )
     }
 }
 
 private fun selectionLabel(b: RaceBet): String =
-    if (b.type == "exacta") b.selection.split("-").let { "${it.getOrNull(0)} → ${it.getOrNull(1)}" } else "${b.selection} 號"
+    if (b.type == "exacta") b.selection.split("-").let { "${it.getOrNull(0)} → ${it.getOrNull(1)}" } else trf("{0} 號", b.selection)
 
 /** 8 台車選擇（4 x 2） */
 @Composable
@@ -496,7 +497,7 @@ private fun RoundBets(roundId: String, key: Int) {
     LaunchedEffect(roundId, key) { bets = runCatching { repo.raceBets(null, roundId, null, null, 1, 50).items }.getOrDefault(bets) }
     if (bets.isEmpty()) return
     Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("本場我的投注（${bets.size}）", style = MaterialTheme.typography.titleSmall)
+        Text(trf("本場我的投注（{0}）", bets.size), style = MaterialTheme.typography.titleSmall)
         bets.forEach { RaceBetRow(it, showRound = false) }
     }
 }
@@ -508,9 +509,9 @@ private fun RaceBetRow(b: RaceBet, showRound: Boolean) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text((if (showRound) "${b.roundId}・" else "") + "${raceTypeName(b.type)}（1賠${oddsText(b.odds)}）", fontWeight = FontWeight.Bold)
+                    Text((if (showRound) "${b.roundId}・" else "") + trf("{0}（1賠{1}）", raceTypeName(b.type), oddsText(b.odds)), fontWeight = FontWeight.Bold)
                     Text(
-                        "投注 ${money(b.amount)}・${runCatching { raceBetTimeFmt.format(Instant.parse(b.createdAt)) }.getOrDefault("")}",
+                        trf("投注 {0}・{1}", money(b.amount), runCatching { raceBetTimeFmt.format(Instant.parse(b.createdAt)) }.getOrDefault("")),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -520,7 +521,7 @@ private fun RaceBetRow(b: RaceBet, showRound: Boolean) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("選擇", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("選擇"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (b.type == "exacta") {
                     val p = b.selection.split("-").mapNotNull { it.toIntOrNull() }
                     p.getOrNull(0)?.let { CarBadge(it, 24.dp) }
@@ -532,7 +533,7 @@ private fun RaceBetRow(b: RaceBet, showRound: Boolean) {
             }
             if (result.size >= 2) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("結果", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("結果"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     result.take(3).forEachIndexed { idx, car ->
                         Text("${idx + 1}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         CarBadge(car, 22.dp)
@@ -589,32 +590,32 @@ fun RaceHistoryScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = date == null && roundId == null, onClick = { date = null; roundId = null; roundInput = "" },
-                            label = { Text("全部") },
+                            label = { Text(tr("全部")) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand, selectedLabelColor = Color.White)
                         )
                         FilterChip(
                             selected = date != null, onClick = { showPicker = true },
-                            label = { Text(date ?: "選擇日期…") },
+                            label = { Text(date ?: tr("選擇日期…")) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand, selectedLabelColor = Color.White)
                         )
                         Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { reload++ }, enabled = !loading) { Text("重新整理") }
+                        TextButton(onClick = { reload++ }, enabled = !loading) { Text(tr("重新整理")) }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = roundInput,
                             onValueChange = { v -> if (v.length <= 12 && v.all { it.isDigit() }) roundInput = v },
-                            label = { Text("Round ID（12 碼）") }, singleLine = true,
+                            label = { Text(tr("Round ID（12 碼）")) }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f)
                         )
-                        Button(onClick = { roundId = roundInput.takeIf { it.length == 12 } }, enabled = roundInput.length == 12) { Text("搜尋") }
+                        Button(onClick = { roundId = roundInput.takeIf { it.length == 12 } }, enabled = roundInput.length == 12) { Text(tr("搜尋")) }
                     }
                 }
             }
             if (error != null) item { ErrorText(error) }
             if (!loading && error == null && items.isEmpty()) {
-                item { Text("查無比賽結果", Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text(tr("查無比賽結果"), Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             items(items, key = { it.roundId }) { r ->
                 val i = info
@@ -625,8 +626,8 @@ fun RaceHistoryScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
                 Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                     when {
                         loading -> CircularProgressIndicator(Modifier.size(28.dp))
-                        items.size < total -> OutlinedButton(onClick = { scope.launch { load(page + 1) } }) { Text("載入更多（${items.size} / $total）") }
-                        items.isNotEmpty() -> Text("已顯示全部 $total 場", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        items.size < total -> OutlinedButton(onClick = { scope.launch { load(page + 1) } }) { Text(trf("載入更多（{0} / {1}）", items.size, total)) }
+                        items.isNotEmpty() -> Text(trf("已顯示全部 {0} 場", total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -651,11 +652,11 @@ private fun RaceDatePicker(current: String?, onDismiss: () -> Unit, onPick: (Str
         confirmButton = {
             TextButton(enabled = st.selectedDateMillis != null, onClick = {
                 onPick(Instant.ofEpochMilli(st.selectedDateMillis!!).atZone(utc).toLocalDate().format(raceDayFmt))
-            }) { Text("確定") }
+            }) { Text(tr("確定")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("取消")) } }
     ) {
-        DatePicker(state = st, title = { Text("選擇日期（台灣時間）", Modifier.padding(start = 24.dp, top = 16.dp)) }, showModeToggle = false)
+        DatePicker(state = st, title = { Text(tr("選擇日期（台灣時間）"), Modifier.padding(start = 24.dp, top = 16.dp)) }, showModeToggle = false)
     }
 }
 
@@ -709,59 +710,59 @@ fun RaceBetsScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("日期", Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        chip("全部", date == null) { date = null }
-                        chip(date ?: "選擇日期…", date != null) { showPicker = true }
+                        Text(tr("日期"), Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        chip(tr("全部"), date == null) { date = null }
+                        chip(date ?: tr("選擇日期…"), date != null) { showPicker = true }
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("玩法", Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        chip("全部", type == null) { type = null }
-                        chip("獨贏", type == "win") { type = "win" }
-                        chip("連贏", type == "exacta") { type = "exacta" }
+                        Text(tr("玩法"), Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        chip(tr("全部"), type == null) { type = null }
+                        chip(tr("獨贏"), type == "win") { type = "win" }
+                        chip(tr("連贏"), type == "exacta") { type = "exacta" }
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("結果", Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        chip("全部", status == null) { status = null }
-                        chip("未開賽", status == "pending") { status = "pending" }
-                        chip("中獎", status == "won") { status = "won" }
-                        chip("未中獎", status == "lost") { status = "lost" }
+                        Text(tr("結果"), Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        chip(tr("全部"), status == null) { status = null }
+                        chip(tr("未開賽"), status == "pending") { status = "pending" }
+                        chip(tr("中獎"), status == "won") { status = "won" }
+                        chip(tr("未中獎"), status == "lost") { status = "lost" }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = roundInput,
                             onValueChange = { v -> if (v.length <= 12 && v.all { it.isDigit() }) { roundInput = v; if (v.isEmpty()) roundId = null } },
-                            label = { Text("Round ID（12 碼）") }, singleLine = true,
+                            label = { Text(tr("Round ID（12 碼）")) }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f)
                         )
-                        Button(onClick = { roundId = roundInput.takeIf { it.length == 12 } }, enabled = roundInput.length == 12) { Text("搜尋") }
+                        Button(onClick = { roundId = roundInput.takeIf { it.length == 12 } }, enabled = roundInput.length == 12) { Text(tr("搜尋")) }
                     }
                 }
             }
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = BrandLight)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        listOf("筆數" to total.toString(), "投注總額" to money(sumBet), "派彩總額" to money(sumPay)).forEach { (l, v) ->
+                        listOf(tr("筆數") to total.toString(), tr("投注總額") to money(sumBet), tr("派彩總額") to money(sumPay)).forEach { (l, v) ->
                             Column(Modifier.weight(1f)) {
                                 Text(l, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(v, fontWeight = FontWeight.Bold, color = if (l == "派彩總額") Up else TextStrong)
+                                Text(v, fontWeight = FontWeight.Bold, color = if (l == tr("派彩總額")) Up else TextStrong)
                             }
                         }
-                        TextButton(onClick = { reload++ }, enabled = !loading) { Text("重新整理") }
+                        TextButton(onClick = { reload++ }, enabled = !loading) { Text(tr("重新整理")) }
                     }
                 }
             }
             if (error != null) item { ErrorText(error) }
             if (!loading && error == null && items.isEmpty()) {
-                item { Text("查無投注紀錄", Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text(tr("查無投注紀錄"), Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             items(items, key = { it.id }) { RaceBetRow(it, showRound = true) }
             item {
                 Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                     when {
                         loading -> CircularProgressIndicator(Modifier.size(28.dp))
-                        items.size < total -> OutlinedButton(onClick = { scope.launch { load(page + 1) } }) { Text("載入更多（${items.size} / $total）") }
-                        items.isNotEmpty() -> Text("已顯示全部 $total 筆", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        items.size < total -> OutlinedButton(onClick = { scope.launch { load(page + 1) } }) { Text(trf("載入更多（{0} / {1}）", items.size, total)) }
+                        items.isNotEmpty() -> Text(trf("已顯示全部 {0} 筆", total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

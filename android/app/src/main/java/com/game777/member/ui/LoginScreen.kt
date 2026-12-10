@@ -1,5 +1,6 @@
 package com.game777.member.ui
 
+import com.game777.member.i18n.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -39,7 +40,7 @@ fun LoginScreen(
     onRegister: () -> Unit,
     allowRegister: Boolean = true,
     allowPin: Boolean = true,
-    title: String = "歡迎！",
+    title: String = tr("歡迎！"),
     notice: String? = null,
 ) {
     val repo = appRepo()
@@ -83,11 +84,11 @@ fun LoginScreen(
         BiometricKeys.unavailableReason(context)?.let { error = it; return }
         val cred = repo.preferredCredential(account)
         if (cred == null) {
-            error = "此裝置尚未設定指紋登入，請先用帳號密碼登入後，到「指紋登入設定」建立"
+            error = tr("此裝置尚未設定指紋登入，請先用帳號密碼登入後，到「指紋登入設定」建立")
             return
         }
         loading = true
-        stage = "指紋驗證中…"
+        stage = tr("指紋驗證中…")
         scope.launch {
             try {
                 val user = repo.biometricLogin(context.findActivity(), cred)
@@ -105,7 +106,7 @@ fun LoginScreen(
     fun openPinLogin() {
         error = null
         if (repo.preferredPin(account) == null) {
-            error = "此裝置尚未設定 PIN 登入，請先用帳號密碼登入後，到「PIN 登入設定」建立"
+            error = tr("此裝置尚未設定 PIN 登入，請先用帳號密碼登入後，到「PIN 登入設定」建立")
             return
         }
         pinState.error = null
@@ -152,13 +153,15 @@ fun LoginScreen(
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
+                LanguageToggle(Modifier.align(Alignment.End))
+                Spacer(Modifier.height(8.dp))
                 Text(title, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = TextStrong)
                 Spacer(Modifier.height(12.dp))
                 if (notice != null) Text(notice, color = MaterialTheme.colorScheme.error, fontSize = 15.sp)
                 if (allowRegister) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("還沒有帳號嗎？", fontSize = 17.sp, color = TextStrong)
+                    Text(tr("還沒有帳號嗎？"), fontSize = 17.sp, color = TextStrong)
                     Text(
-                        "立即註冊", fontSize = 17.sp, color = Brand, fontWeight = FontWeight.Medium,
+                        tr("立即註冊"), fontSize = 17.sp, color = Brand, fontWeight = FontWeight.Medium,
                         textDecoration = TextDecoration.Underline,
                         modifier = Modifier.clickable(enabled = !loading, onClick = onRegister).padding(4.dp)
                     )
@@ -174,7 +177,7 @@ fun LoginScreen(
                     Column(Modifier.padding(20.dp)) {
                         // 帳號 + 記住我
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("帳號", fontSize = 17.sp, color = TextStrong, modifier = Modifier.weight(1f))
+                            Text(tr("帳號"), fontSize = 17.sp, color = TextStrong, modifier = Modifier.weight(1f))
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.clickable(
@@ -186,31 +189,31 @@ fun LoginScreen(
                                     colors = CheckboxDefaults.colors(checkedColor = Brand),
                                     modifier = Modifier.size(32.dp)
                                 )
-                                Text("記住我", fontSize = 16.sp, color = TextStrong)
+                                Text(tr("記住我"), fontSize = 16.sp, color = TextStrong)
                             }
                         }
                         Spacer(Modifier.height(10.dp))
                         RoundField(
                             value = account, onValueChange = { account = it.take(20) },
-                            placeholder = "請輸入帳號", enabled = !loading,
+                            placeholder = tr("請輸入帳號"), enabled = !loading,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
                             trailing = if (accountValid) {
-                                { Icon(painterResource(R.drawable.ic_check_circle), "帳號格式正確", tint = Brand, modifier = Modifier.size(28.dp)) }
+                                { Icon(painterResource(R.drawable.ic_check_circle), tr("帳號格式正確"), tint = Brand, modifier = Modifier.size(28.dp)) }
                             } else null
                         )
 
                         Spacer(Modifier.height(20.dp))
-                        Text("密碼", fontSize = 17.sp, color = TextStrong)
+                        Text(tr("密碼"), fontSize = 17.sp, color = TextStrong)
                         Spacer(Modifier.height(10.dp))
                         RoundField(
                             value = password, onValueChange = { password = it.take(64) },
-                            placeholder = "8~64 位英數混合", enabled = !loading,
+                            placeholder = tr("8~64 位英數混合"), enabled = !loading,
                             visualTransformation = if (showPw) VisualTransformation.None else PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                             trailing = if (password.isNotEmpty()) {
                                 {
                                     Text(
-                                        if (showPw) "隱藏" else "顯示", color = Brand, fontSize = 14.sp,
+                                        if (showPw) tr("隱藏") else tr("顯示"), color = Brand, fontSize = 14.sp,
                                         modifier = Modifier.clickable { showPw = !showPw }.padding(8.dp)
                                     )
                                 }
@@ -236,7 +239,7 @@ fun LoginScreen(
                                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
                                 Spacer(Modifier.width(10.dp))
                                 Text(stage, fontSize = 17.sp)
-                            } else Text("登入", fontSize = 18.sp)
+                            } else Text(tr("登入"), fontSize = 18.sp)
                         }
                     }
                 }
@@ -247,8 +250,8 @@ fun LoginScreen(
                 Modifier.fillMaxWidth().padding(top = 40.dp, bottom = 24.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                QuickLoginButton(R.drawable.ic_fingerprint, "指紋登入", !loading, ::fingerprintLogin)
-                if (allowPin) QuickLoginButton(R.drawable.ic_pin, "PIN 登入", !loading, ::openPinLogin)
+                QuickLoginButton(R.drawable.ic_fingerprint, tr("指紋登入"), !loading, ::fingerprintLogin)
+                if (allowPin) QuickLoginButton(R.drawable.ic_pin, tr("PIN 登入"), !loading, ::openPinLogin)
             }
         }
     }
@@ -256,7 +259,7 @@ fun LoginScreen(
     if (pinState.show) {
         val p = repo.preferredPin(account)
         PinPadDialog(
-            title = "PIN 登入",
+            title = tr("PIN 登入"),
             subtitle = p?.account,
             error = pinState.error,
             busy = pinState.busy,

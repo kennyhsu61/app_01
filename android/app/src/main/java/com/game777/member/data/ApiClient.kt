@@ -1,5 +1,6 @@
 package com.game777.member.data
 
+import com.game777.member.i18n.*
 import com.game777.member.data.model.ApiResponse
 import com.game777.member.data.model.RefreshReq
 import com.game777.member.data.model.TokenPair
@@ -128,7 +129,7 @@ class ApiClient(
         val resp = try {
             service.block()
         } catch (e: IOException) {
-            throw ApiException(ErrorCode.NETWORK, "無法連線到伺服器，請檢查網路")
+            throw ApiException(ErrorCode.NETWORK, tr("無法連線到伺服器，請檢查網路"))
         }
         val body = resp.body()
         if (resp.isSuccessful && body != null && body.code == 0) return body.data
@@ -144,9 +145,9 @@ class ApiClient(
             tokenStore.clear()
             onSessionExpired()
         }
-        throw ApiException(code, err?.message ?: "伺服器錯誤 (${resp.code()})", retry)
+        throw ApiException(code, err?.message?.let { trServer(it) } ?: trf("伺服器錯誤 ({0})", resp.code()), retry)
     }
 
     suspend fun <T> require(block: suspend ApiService.() -> retrofit2.Response<ApiResponse<T>>): T =
-        call(block) ?: throw ApiException(50000, "伺服器回應格式錯誤")
+        call(block) ?: throw ApiException(50000, tr("伺服器回應格式錯誤"))
 }

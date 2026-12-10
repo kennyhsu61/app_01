@@ -1,5 +1,6 @@
 package com.game777.member.ui
 
+import com.game777.member.i18n.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -37,10 +38,10 @@ val depTimeFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:m
 private val depDayFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
 fun depositStatusName(s: Int) = when (s) {
-    DepositStatus.PENDING -> "待審核"
-    DepositStatus.APPROVED -> "已通過"
-    DepositStatus.REJECTED -> "已拒絕"
-    else -> "已取消"
+    DepositStatus.PENDING -> tr("待審核")
+    DepositStatus.APPROVED -> tr("已通過")
+    DepositStatus.REJECTED -> tr("已拒絕")
+    else -> tr("已取消")
 }
 
 fun depositStatusColor(s: Int) = when (s) {
@@ -60,18 +61,18 @@ fun DepositRow(d: Deposit, showAccount: Boolean = false, actions: (@Composable R
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     if (showAccount && d.account != null) Text(d.account, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Brand)
-                    Text("儲值 ${depWhole.format(d.amount)} 點", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Text("申請：${depTime(d.createdAt)}・單號 #${d.id}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(trf("儲值 {0} 點", depWhole.format(d.amount)), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text(trf("申請：{0}・單號 #{1}", depTime(d.createdAt), d.id), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (showAccount && !d.ip.isNullOrEmpty()) {
-                        Text("申請 IP：${d.ip}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(trf("申請 IP：{0}", d.ip), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (d.reviewedAt != null) {
                         Text(
-                            "審核：${depTime(d.reviewedAt)}" + (d.reviewerAccount?.let { "（$it）" } ?: ""),
+                            trf("審核：{0}", depTime(d.reviewedAt)) + (d.reviewerAccount?.let { trf("（{0}）", it) } ?: ""),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    if (!d.note.isNullOrBlank()) Text("原因：${d.note}", style = MaterialTheme.typography.bodySmall, color = Down)
+                    if (!d.note.isNullOrBlank()) Text(trf("原因：{0}", d.note), style = MaterialTheme.typography.bodySmall, color = Down)
                 }
                 Surface(shape = RoundedCornerShape(8.dp), color = depositStatusColor(d.status).copy(alpha = 0.14f)) {
                     Text(
@@ -121,10 +122,10 @@ fun DepositScreen(onHistory: () -> Unit, onNavigate: (MainSection) -> Unit, onLo
                 }
             }
             item {
-                Text("選擇儲值點數", style = MaterialTheme.typography.titleSmall)
+                Text(tr("選擇儲值點數"), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "送出後由管理員審核，通過後點數會加入主帳戶，可用於所有遊戲。",
+                    tr("送出後由管理員審核，通過後點數會加入主帳戶，可用於所有遊戲。"),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -153,18 +154,18 @@ fun DepositScreen(onHistory: () -> Unit, onNavigate: (MainSection) -> Unit, onLo
             item {
                 ErrorText(error)
                 LoadingButton(
-                    text = selected?.let { "申請儲值 ${depWhole.format(it)} 點" } ?: "請選擇點數",
-                    loading = busy, loadingText = "送出中…", enabled = selected != null
+                    text = selected?.let { trf("申請儲值 {0} 點", depWhole.format(it)) } ?: tr("請選擇點數"),
+                    loading = busy, loadingText = tr("送出中…"), enabled = selected != null
                 ) { confirm = true }
             }
             if (pending.isNotEmpty()) {
-                item { Text("待審核的申請（${pending.size}）", style = MaterialTheme.typography.titleSmall) }
+                item { Text(trf("待審核的申請（{0}）", pending.size), style = MaterialTheme.typography.titleSmall) }
                 items(pending, key = { it.id }) { d ->
-                    DepositRow(d) { TextButton(onClick = { cancelTarget = d }) { Text("取消申請", color = Down) } }
+                    DepositRow(d) { TextButton(onClick = { cancelTarget = d }) { Text(tr("取消申請"), color = Down) } }
                 }
             }
             item {
-                OutlinedButton(onClick = onHistory, modifier = Modifier.fillMaxWidth()) { Text("查看儲值紀錄") }
+                OutlinedButton(onClick = onHistory, modifier = Modifier.fillMaxWidth()) { Text(tr("查看儲值紀錄")) }
             }
         }
     }
@@ -172,8 +173,8 @@ fun DepositScreen(onHistory: () -> Unit, onNavigate: (MainSection) -> Unit, onLo
     if (confirm && selected != null) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("確認申請儲值") },
-            text = { Text("帳號：${repo.currentAccount}\n儲值點數：${depWhole.format(selected)}\n\n送出後需等待管理員審核。") },
+            title = { Text(tr("確認申請儲值")) },
+            text = { Text(trf("帳號：{0}\n儲值點數：{1}\n\n送出後需等待管理員審核。", repo.currentAccount, depWhole.format(selected))) },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = false
@@ -190,24 +191,24 @@ fun DepositScreen(onHistory: () -> Unit, onNavigate: (MainSection) -> Unit, onLo
                             busy = false
                         }
                     }
-                }) { Text("送出申請") }
+                }) { Text(tr("送出申請")) }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(tr("取消")) } }
         )
     }
     done?.let { d ->
         AlertDialog(
             onDismissRequest = { done = null },
-            title = { Text("已送出申請") },
-            text = { Text("儲值 ${depWhole.format(d.amount)} 點（單號 #${d.id}）\n管理員審核通過後點數會加入主帳戶。") },
-            confirmButton = { TextButton(onClick = { done = null }) { Text("確定") } }
+            title = { Text(tr("已送出申請")) },
+            text = { Text(trf("儲值 {0} 點（單號 #{1}）\n管理員審核通過後點數會加入主帳戶。", depWhole.format(d.amount), d.id)) },
+            confirmButton = { TextButton(onClick = { done = null }) { Text(tr("確定")) } }
         )
     }
     cancelTarget?.let { d ->
         AlertDialog(
             onDismissRequest = { cancelTarget = null },
-            title = { Text("取消儲值申請") },
-            text = { Text("確定取消儲值 ${depWhole.format(d.amount)} 點的申請？") },
+            title = { Text(tr("取消儲值申請")) },
+            text = { Text(trf("確定取消儲值 {0} 點的申請？", depWhole.format(d.amount))) },
             confirmButton = {
                 TextButton(onClick = {
                     cancelTarget = null
@@ -215,9 +216,9 @@ fun DepositScreen(onHistory: () -> Unit, onNavigate: (MainSection) -> Unit, onLo
                         runCatching { repo.cancelDeposit(d.id) }.onFailure { error = friendlyError(it) }
                         reload++
                     }
-                }) { Text("確定取消", color = Down) }
+                }) { Text(tr("確定取消"), color = Down) }
             },
-            dismissButton = { TextButton(onClick = { cancelTarget = null }) { Text("返回") } }
+            dismissButton = { TextButton(onClick = { cancelTarget = null }) { Text(tr("返回")) } }
         )
     }
 }
@@ -292,25 +293,25 @@ fun DepositListScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("狀態", Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        chip("全部", status == null) { status = null }
+                        Text(tr("狀態"), Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        chip(tr("全部"), status == null) { status = null }
                         listOf(DepositStatus.PENDING, DepositStatus.APPROVED, DepositStatus.REJECTED, DepositStatus.CANCELLED).forEach { s ->
                             chip(depositStatusName(s), status == s) { status = s }
                         }
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("日期", Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        chip("全部", date == null) { date = null }
-                        chip(date ?: "選擇日期…", date != null) { showPicker = true }
+                        Text(tr("日期"), Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        chip(tr("全部"), date == null) { date = null }
+                        chip(date ?: tr("選擇日期…"), date != null) { showPicker = true }
                     }
                     if (showAccountSearch) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = accountInput,
                                 onValueChange = { v -> if (v.length <= 20) { accountInput = v.trim(); if (v.isBlank()) account = null } },
-                                label = { Text("會員帳號") }, singleLine = true, modifier = Modifier.weight(1f)
+                                label = { Text(tr("會員帳號")) }, singleLine = true, modifier = Modifier.weight(1f)
                             )
-                            Button(onClick = { account = accountInput.lowercase().takeIf { it.isNotBlank() } }) { Text("搜尋") }
+                            Button(onClick = { account = accountInput.lowercase().takeIf { it.isNotBlank() } }) { Text(tr("搜尋")) }
                         }
                     }
                 }
@@ -319,20 +320,20 @@ fun DepositListScreen(
                 Card(colors = CardDefaults.cardColors(containerColor = BrandLight)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("筆數", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("筆數"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("$total", fontWeight = FontWeight.Bold)
                         }
                         Column(Modifier.weight(1.4f)) {
-                            Text("已通過合計", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("已通過合計"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(depWhole.format(sum), fontWeight = FontWeight.Bold, color = Up)
                         }
-                        TextButton(onClick = { reload++ }, enabled = !loading) { Text("重新整理") }
+                        TextButton(onClick = { reload++ }, enabled = !loading) { Text(tr("重新整理")) }
                     }
                 }
             }
             if (error != null) item { ErrorText(error) }
             if (!loading && error == null && items.isEmpty()) {
-                item { Text("查無儲值紀錄", Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text(tr("查無儲值紀錄"), Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             items(items, key = { it.id }) { d ->
                 if (rowActions != null && d.status == DepositStatus.PENDING) {
@@ -345,14 +346,14 @@ fun DepositListScreen(
                 Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                     when {
                         loading -> CircularProgressIndicator(Modifier.size(28.dp))
-                        items.size < total -> OutlinedButton(onClick = { scope.launch { fetch(page + 1) } }) { Text("載入更多（${items.size} / $total）") }
-                        items.isNotEmpty() -> Text("已顯示全部 $total 筆", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        items.size < total -> OutlinedButton(onClick = { scope.launch { fetch(page + 1) } }) { Text(trf("載入更多（{0} / {1}）", items.size, total)) }
+                        items.isNotEmpty() -> Text(trf("已顯示全部 {0} 筆", total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
     }
-    if (showPicker) DayPickerDialog(date, "選擇申請日期（台灣時間）", onDismiss = { showPicker = false }) { date = it; showPicker = false }
+    if (showPicker) DayPickerDialog(date, tr("選擇申請日期（台灣時間）"), onDismiss = { showPicker = false }) { date = it; showPicker = false }
 }
 
 /** 選擇日期（yyyy-MM-dd，台灣時間，不可選未來日期） */
@@ -372,9 +373,9 @@ fun DayPickerDialog(current: String?, title: String, onDismiss: () -> Unit, onPi
         confirmButton = {
             TextButton(enabled = st.selectedDateMillis != null, onClick = {
                 onPick(Instant.ofEpochMilli(st.selectedDateMillis!!).atZone(utc).toLocalDate().format(depDayFmt))
-            }) { Text("確定") }
+            }) { Text(tr("確定")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("取消")) } }
     ) {
         DatePicker(state = st, title = { Text(title, Modifier.padding(start = 24.dp, top = 16.dp)) }, showModeToggle = false)
     }

@@ -17,6 +17,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.game777.member.i18n.Lang.init(this)
         val tokens = TokenStore(this)
         val device = DeviceStore(this)
         val api = ApiClient(BuildConfig.API_BASE_URL, tokens, { device.deviceId }) { sessionExpired.tryEmit(Unit) }

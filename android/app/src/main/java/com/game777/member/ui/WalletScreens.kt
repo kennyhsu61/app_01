@@ -1,5 +1,6 @@
 package com.game777.member.ui
 
+import com.game777.member.i18n.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -52,29 +53,29 @@ private val showDayFmt = DateTimeFormatter.ofPattern("yyyy/MM/dd")
 private val timeFmt = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss").withZone(ZoneId.systemDefault())
 private val twZone: ZoneId = ZoneOffset.ofHours(8) // 後端日期篩選以台灣時間為準
 
-private enum class DateRange(val label: String) { Today("今天"), Week("近 7 天"), Month("近 30 天"), Custom("自訂") }
+private enum class DateRange(private val zh: String) { Today("今天"), Week("近 7 天"), Month("近 30 天"), Custom("自訂") ; val label: String get() = tr(zh) }
 
 /** 交易來源（wallet_orders.source） */
 fun orderSourceName(s: String?) = when (s) {
-    "tigame_in" -> "主帳戶 → TiGame（進入遊戲）"
-    "tigame_out" -> "TiGame → 主帳戶（離開遊戲）"
-    "manual" -> "舊版手動上下分"
-    "lottery_bet" -> "彩票投注"
-    "lottery_cancel" -> "彩票取消退回"
-    "lottery_win" -> "彩票中獎派彩"
-    "lottery_tie" -> "彩票平局退回"
-    "race_bet" -> "賽車投注"
-    "race_win" -> "賽車中獎派彩"
-    "keno_bet" -> "Keno 投注"
-    "keno_win" -> "Keno 中獎派彩"
+    "tigame_in" -> tr("主帳戶 → TiGame（進入遊戲）")
+    "tigame_out" -> tr("TiGame → 主帳戶（離開遊戲）")
+    "manual" -> tr("舊版手動上下分")
+    "lottery_bet" -> tr("彩票投注")
+    "lottery_cancel" -> tr("彩票取消退回")
+    "lottery_win" -> tr("彩票中獎派彩")
+    "lottery_tie" -> tr("彩票平局退回")
+    "race_bet" -> tr("賽車投注")
+    "race_win" -> tr("賽車中獎派彩")
+    "keno_bet" -> tr("Keno 投注")
+    "keno_win" -> tr("Keno 中獎派彩")
     else -> null
 }
 
 fun orderStatusName(s: Int) = when (s) {
-    OrderStatus.SUCCESS -> "成功"
-    OrderStatus.FAILED -> "失敗"
-    OrderStatus.UNKNOWN -> "待確認"
-    else -> "處理中"
+    OrderStatus.SUCCESS -> tr("成功")
+    OrderStatus.FAILED -> tr("失敗")
+    OrderStatus.UNKNOWN -> tr("待確認")
+    else -> tr("處理中")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -133,18 +134,18 @@ fun OrdersScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
             // ---- 篩選 ----
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FilterRow("類型", listOf(0 to "全部", OrderType.DEPOSIT to "轉入遊戲", OrderType.WITHDRAW to "轉回主帳戶"), type) { type = it }
+                    FilterRow(tr("類型"), listOf(0 to tr("全部"), OrderType.DEPOSIT to tr("轉入遊戲"), OrderType.WITHDRAW to tr("轉回主帳戶")), type) { type = it }
                     FilterRow(
-                        "狀態",
-                        listOf(-1 to "全部", OrderStatus.SUCCESS to "成功", OrderStatus.FAILED to "失敗", OrderStatus.UNKNOWN to "待確認", OrderStatus.PENDING to "處理中"),
+                        tr("狀態"),
+                        listOf(-1 to tr("全部"), OrderStatus.SUCCESS to tr("成功"), OrderStatus.FAILED to tr("失敗"), OrderStatus.UNKNOWN to tr("待確認"), OrderStatus.PENDING to tr("處理中")),
                         status
                     ) { status = it }
-                    FilterRow("日期", DateRange.entries.map { it.ordinal to it.label }, range.ordinal) {
+                    FilterRow(tr("日期"), DateRange.entries.map { it.ordinal to it.label }, range.ordinal) {
                         if (it == DateRange.Custom.ordinal) showPicker = true else range = DateRange.entries[it]
                     }
                     if (from != null && to != null) {
                         Text(
-                            "${LocalDate.parse(from).format(showDayFmt)} ～ ${LocalDate.parse(to).format(showDayFmt)}（台灣時間）",
+                            trf("{0} ～ {1}（台灣時間）", LocalDate.parse(from).format(showDayFmt), LocalDate.parse(to).format(showDayFmt)),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -154,17 +155,17 @@ fun OrdersScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = BrandLight)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SummaryCell("筆數", total.toString(), TextStrong, Modifier.weight(1f))
-                        SummaryCell("轉入合計", formatMoney(sumDep), Up, Modifier.weight(1.3f))
-                        SummaryCell("轉回合計", formatMoney(sumWd), Down, Modifier.weight(1.3f))
-                        TextButton(onClick = { reload++ }, enabled = !loading) { Text("重新整理") }
+                        SummaryCell(tr("筆數"), total.toString(), TextStrong, Modifier.weight(1f))
+                        SummaryCell(tr("轉入合計"), formatMoney(sumDep), Up, Modifier.weight(1.3f))
+                        SummaryCell(tr("轉回合計"), formatMoney(sumWd), Down, Modifier.weight(1.3f))
+                        TextButton(onClick = { reload++ }, enabled = !loading) { Text(tr("重新整理")) }
                     }
                 }
             }
             if (error != null) item { ErrorText(error) }
             if (!loading && error == null && items.isEmpty()) {
                 item {
-                    Text("查無交易紀錄", Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("查無交易紀錄"), Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             items(items, key = { it.orderId }) { OrderRow(it) }
@@ -173,9 +174,9 @@ fun OrdersScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
                     when {
                         loading -> CircularProgressIndicator(Modifier.size(28.dp))
                         items.size < total -> OutlinedButton(onClick = { scope.launch { load(page + 1) } }) {
-                            Text("載入更多（${items.size} / $total）")
+                            Text(trf("載入更多（{0} / {1}）", items.size, total))
                         }
-                        items.isNotEmpty() -> Text("已顯示全部 $total 筆", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        items.isNotEmpty() -> Text(trf("已顯示全部 {0} 筆", total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -202,16 +203,16 @@ fun OrdersScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
                     customTo = (e ?: s).format(dayFmt)
                     range = DateRange.Custom
                     showPicker = false
-                }) { Text("確定") }
+                }) { Text(tr("確定")) }
             },
-            dismissButton = { TextButton(onClick = { showPicker = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { showPicker = false }) { Text(tr("取消")) } }
         ) {
             DateRangePicker(
                 state = st,
-                title = { Text("選擇查詢區間（最多 92 天）", Modifier.padding(start = 24.dp, top = 16.dp)) },
+                title = { Text(tr("選擇查詢區間（最多 92 天）"), Modifier.padding(start = 24.dp, top = 16.dp)) },
                 headline = {
                     Text(
-                        if (tooLong) "區間超過 92 天" else "${s?.format(showDayFmt) ?: "起日"} ～ ${e?.format(showDayFmt) ?: "迄日"}",
+                        if (tooLong) tr("區間超過 92 天") else trf("{0} ～ {1}", s?.format(showDayFmt) ?: tr("起日"), e?.format(showDayFmt) ?: tr("迄日")),
                         Modifier.padding(start = 24.dp, bottom = 8.dp),
                         color = if (tooLong) MaterialTheme.colorScheme.error else Color.Unspecified
                     )
@@ -260,7 +261,7 @@ private fun OrderRow(o: WalletOrder) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = RoundedCornerShape(8.dp), color = if (dep) BrandLight else Color(0xFFFBE3E3)) {
                 Text(
-                    if (dep) "轉入" else "轉回",
+                    if (dep) tr("轉入") else tr("轉回"),
                     Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     color = if (dep) Up else Down, fontWeight = FontWeight.Bold
                 )
@@ -273,7 +274,7 @@ private fun OrderRow(o: WalletOrder) {
                 }
                 Text(o.orderId, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 o.balanceAfter?.let {
-                    Text("交易後餘額 ${formatMoney(it)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(trf("交易後餘額 {0}", formatMoney(it)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -301,23 +302,23 @@ private fun TigameBalanceCard() {
     OutlinedCard(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("TiGame 遊戲內點數", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("TiGame 遊戲內點數"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(bal?.let { formatMoney(it) } ?: "--", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(msg ?: "進入遊戲時主帳戶整數點數轉入，離開時整數點數轉回（只轉整數，小數不轉）", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(msg ?: tr("進入遊戲時主帳戶整數點數轉入，離開時整數點數轉回（只轉整數，小數不轉）"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             OutlinedButton(onClick = {
                 busy = true
                 scope.launch {
                     val r = repo.recallTigame()
                     msg = when {
-                        r == null -> "轉回失敗，請稍後再試"
-                        r.recalled.signum() == 0 -> "遊戲內點數不足 1 點，不需轉回"
-                        else -> "已轉回 ${formatMoney(r.recalled)} 點"
+                        r == null -> tr("轉回失敗，請稍後再試")
+                        r.recalled.signum() == 0 -> tr("遊戲內點數不足 1 點，不需轉回")
+                        else -> trf("已轉回 {0} 點", formatMoney(r.recalled))
                     }
                     load()
                     busy = false
                 }
-            }, enabled = !busy && (bal ?: BigDecimal.ZERO) >= BigDecimal.ONE) { Text("轉回主帳戶") }
+            }, enabled = !busy && (bal ?: BigDecimal.ZERO) >= BigDecimal.ONE) { Text(tr("轉回主帳戶")) }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.game777.member
 
+import com.game777.member.i18n.*
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.setValue
@@ -112,18 +113,18 @@ fun AppNav() {
         val approved = d.status == com.game777.member.data.model.DepositStatus.APPROVED
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { reviewed = null },
-            title = { androidx.compose.material3.Text(if (approved) "儲值已入帳" else "儲值申請未通過") },
+            title = { androidx.compose.material3.Text(if (approved) tr("儲值已入帳") else tr("儲值申請未通過")) },
             text = {
                 val msg = if (approved) {
-                    "儲值 ${formatMoney(d.amount)} 點已審核通過，已加入主帳戶。" +
-                        (balance.value?.let { "\n目前主帳戶點數：${formatMoney(it)}" } ?: "")
+                    trf("儲值 {0} 點已審核通過，已加入主帳戶。", formatMoney(d.amount)) +
+                        (balance.value?.let { trf("\n目前主帳戶點數：{0}", formatMoney(it)) } ?: "")
                 } else {
-                    "儲值 ${formatMoney(d.amount)} 點的申請已被拒絕。" +
-                        (d.note?.takeIf { it.isNotBlank() }?.let { "\n原因：$it" } ?: "")
+                    trf("儲值 {0} 點的申請已被拒絕。", formatMoney(d.amount)) +
+                        (d.note?.takeIf { it.isNotBlank() }?.let { trf("\n原因：{0}", it) } ?: "")
                 }
                 androidx.compose.material3.Text(msg)
             },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { reviewed = null }) { androidx.compose.material3.Text("確定") } }
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { reviewed = null }) { androidx.compose.material3.Text(tr("確定")) } }
         )
     }
 

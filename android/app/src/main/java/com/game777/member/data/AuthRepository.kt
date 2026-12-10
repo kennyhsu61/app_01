@@ -1,5 +1,6 @@
 package com.game777.member.data
 
+import com.game777.member.i18n.*
 import android.content.Context
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import androidx.fragment.app.FragmentActivity
@@ -54,10 +55,10 @@ class AuthRepository(
         val acct = account.trim().lowercase()
         // PoW 挑戰若過期就重取一次
         repeat(2) { attempt ->
-            onStage("安全驗證中…")
+            onStage(tr("安全驗證中…"))
             val ch = api.require { powChallenge(PowChallengeReq(purpose, acct)) }
             val solution = PowSolver.solve(ch.nonce, ch.difficulty)
-            onStage(if (purpose == "login") "登入中…" else "建立帳號中…")
+            onStage(if (purpose == "login") tr("登入中…") else tr("建立帳號中…"))
             try {
                 val pair = send(CredentialsReq(acct, password, deviceId, ch.challengeId, solution))
                 tokens.save(pair)
@@ -66,7 +67,7 @@ class AuthRepository(
                 if (e.code != ErrorCode.POW_INVALID || attempt == 1) throw e
             }
         }
-        throw ApiException(50000, "未知錯誤")
+        throw ApiException(50000, tr("未知錯誤"))
     }
 
     // ---------- 指紋登入 ----------
@@ -100,12 +101,12 @@ class AuthRepository(
             BiometricKeys.signature(local.keyAlias)
         } catch (e: KeyPermanentlyInvalidatedException) {
             removeLocal(local)
-            throw ApiException(ErrorCode.CREDENTIAL_INVALID, "手機的指紋資料已變更，基於安全請用密碼登入後重新設定指紋")
+            throw ApiException(ErrorCode.CREDENTIAL_INVALID, tr("手機的指紋資料已變更，基於安全請用密碼登入後重新設定指紋"))
         } catch (e: BiometricException) {
             removeLocal(local)
-            throw ApiException(ErrorCode.CREDENTIAL_INVALID, "本機指紋金鑰已遺失，請用密碼登入後重新設定")
+            throw ApiException(ErrorCode.CREDENTIAL_INVALID, tr("本機指紋金鑰已遺失，請用密碼登入後重新設定"))
         }
-        val unlocked = BiometricKeys.authenticate(activity, "指紋登入", local.account, sig)
+        val unlocked = BiometricKeys.authenticate(activity, tr("指紋登入"), local.account, sig)
         unlocked.update("login|${ch.challengeId}|${ch.nonce}|$deviceId".toByteArray())
         val signature = BiometricKeys.b64(unlocked.sign())
         val pair = api.require { bioLogin(BioLoginReq(local.credentialId, ch.challengeId, signature, deviceId)) }
@@ -119,13 +120,13 @@ class AuthRepository(
     suspend fun credentials(): CredentialList = api.require { credentials() }
 
     suspend fun addCredential(activity: FragmentActivity, name: String): Credential {
-        val account = tokens.account ?: throw ApiException(40100, "請先登入")
+        val account = tokens.account ?: throw ApiException(40100, tr("請先登入"))
         val ch = api.require { credentialChallenge(CredentialChallengeReq(deviceId)) }
         val alias = "bio_" + UUID.randomUUID().toString().replace("-", "")
         try {
             val pub = BiometricKeys.generate(appContext, alias)
             val sig = BiometricKeys.signature(alias)
-            val unlocked = BiometricKeys.authenticate(activity, "建立指紋登入", "請使用已登錄在手機的指紋", sig, maxFailures = 3)
+            val unlocked = BiometricKeys.authenticate(activity, tr("建立指紋登入"), tr("請使用已登錄在手機的指紋"), sig, maxFailures = 3)
             unlocked.update("register|${ch.challengeId}|${ch.nonce}|$deviceId".toByteArray())
             val cred = api.require {
                 createCredential(
@@ -179,7 +180,7 @@ class AuthRepository(
     }
 
     suspend fun setPin(pin: String) {
-        val account = tokens.account ?: throw ApiException(40100, "請先登入")
+        val account = tokens.account ?: throw ApiException(40100, tr("請先登入"))
         val ch = api.require { pinChallenge(CredentialChallengeReq(deviceId)) }
         val alias = "pin_" + UUID.randomUUID().toString().replace("-", "")
         try {
@@ -209,7 +210,7 @@ class AuthRepository(
             val sig = try {
                 BiometricKeys.signature(local.keyAlias)
             } catch (e: Exception) {
-                throw ApiException(ErrorCode.CREDENTIAL_INVALID, "本機 PIN 金鑰已遺失，請用密碼登入後重新設定")
+                throw ApiException(ErrorCode.CREDENTIAL_INVALID, tr("本機 PIN 金鑰已遺失，請用密碼登入後重新設定"))
             }
             sig.update("pin_login|${ch.challengeId}|${ch.nonce}|$deviceId".toByteArray())
             val pair = api.require {
@@ -252,7 +253,7 @@ class AuthRepository(
             _balance.update { it.copy(loading = false) }
             throw e
         } catch (e: Throwable) {
-            _balance.update { it.copy(loading = false, error = (e as? ApiException)?.message ?: "餘額查詢失敗") }
+            _balance.update { it.copy(loading = false, error = (e as? ApiException)?.message ?: tr("餘額查詢失敗")) }
         }
     }
 

@@ -1,5 +1,6 @@
 package com.game777.member.ui
 
+import com.game777.member.i18n.*
 import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
@@ -54,16 +55,16 @@ private fun builtinIcon(code: String) = when (code) {
 /** 遊戲公司顯示名稱（games.company）；未列出的直接顯示代碼 */
 fun companyName(c: String?) = when (c) {
     "tigame" -> "TiGame"
-    null, "" -> "其他"
+    null, "" -> tr("其他")
     else -> c
 }
 
 /** 遊戲類型名稱（games.game_type） */
 fun gameTypeName(t: Int) = when (t) {
-    1 -> "百人遊戲"
-    3 -> "捕魚機"
-    4 -> "老虎機"
-    else -> "其他"
+    1 -> tr("百人遊戲")
+    3 -> tr("捕魚機")
+    4 -> tr("老虎機")
+    else -> tr("其他")
 }
 
 @Composable
@@ -98,7 +99,7 @@ fun GameListScreen(onPlay: (Game) -> Unit, onNavigate: (MainSection) -> Unit, on
     val types = byCompany.map { it.gameType }.distinct().sorted()
     val shown = if (filter == null || filter !in types) byCompany else byCompany.filter { it.gameType == filter }
 
-    MainScaffold(title = "遊戲清單", current = MainSection.Games, onNavigate = onNavigate, onLogout = onLogout) { pad ->
+    MainScaffold(title = tr("遊戲清單"), current = MainSection.Games, onNavigate = onNavigate, onLogout = onLogout) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             when {
                 loading && games.isEmpty() -> CenterBox { CircularProgressIndicator() }
@@ -106,10 +107,10 @@ fun GameListScreen(onPlay: (Game) -> Unit, onNavigate: (MainSection) -> Unit, on
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         ErrorText(error)
                         Spacer(Modifier.height(12.dp))
-                        Button(onClick = { reloadKey++ }) { Text("重新載入") }
+                        Button(onClick = { reloadKey++ }) { Text(tr("重新載入")) }
                     }
                 }
-                games.isEmpty() -> CenterBox { Text("目前沒有可玩的遊戲") }
+                games.isEmpty() -> CenterBox { Text(tr("目前沒有可玩的遊戲")) }
                 else -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 150.dp),
                     contentPadding = PaddingValues(16.dp),
@@ -124,7 +125,7 @@ fun GameListScreen(onPlay: (Game) -> Unit, onNavigate: (MainSection) -> Unit, on
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
                             Column(Modifier.padding(16.dp)) {
-                                Text("帳號", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(tr("帳號"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(repo.currentAccount.orEmpty(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(10.dp))
                                 BalanceRow(large = true)
@@ -146,7 +147,7 @@ fun GameListScreen(onPlay: (Game) -> Unit, onNavigate: (MainSection) -> Unit, on
                     if (types.size > 1) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TypeChip("全部", filter == null || filter !in types) { filter = null }
+                                TypeChip(tr("全部"), filter == null || filter !in types) { filter = null }
                                 types.forEach { t -> TypeChip(gameTypeName(t), filter == t) { filter = t } }
                             }
                         }
@@ -163,14 +164,14 @@ fun GameListScreen(onPlay: (Game) -> Unit, onNavigate: (MainSection) -> Unit, on
 @Composable
 private fun CompanySelector(companies: List<Pair<String, Int>>, total: Int, selected: String?, onSelect: (String?) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    val label = selected?.let { s -> "${companyName(s)}（${companies.firstOrNull { it.first == s }?.second ?: 0}）" } ?: "全部公司（$total）"
+    val label = selected?.let { s -> trf("{0}（{1}）", companyName(s), companies.firstOrNull { it.first == s }?.second ?: 0) } ?: trf("全部公司（{0}）", total)
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
             value = label,
             onValueChange = {},
             readOnly = true,
             singleLine = true,
-            label = { Text("遊戲公司") },
+            label = { Text(tr("遊戲公司")) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Brand, focusedLabelColor = Brand,
@@ -180,13 +181,13 @@ private fun CompanySelector(companies: List<Pair<String, Int>>, total: Int, sele
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
-                text = { Text("全部公司（$total）", fontWeight = if (selected == null) FontWeight.Bold else null) },
+                text = { Text(trf("全部公司（{0}）", total), fontWeight = if (selected == null) FontWeight.Bold else null) },
                 onClick = { expanded = false; onSelect(null) },
                 trailingIcon = { if (selected == null) Text("✓", color = Brand) }
             )
             companies.forEach { (c, n) ->
                 DropdownMenuItem(
-                    text = { Text("${companyName(c)}（$n）", fontWeight = if (selected == c) FontWeight.Bold else null) },
+                    text = { Text(trf("{0}（{1}）", companyName(c), n), fontWeight = if (selected == c) FontWeight.Bold else null) },
                     onClick = { expanded = false; onSelect(c) },
                     trailingIcon = { if (selected == c) Text("✓", color = Brand) }
                 )
@@ -270,7 +271,7 @@ fun GameScreen(code: String, onBack: () -> Unit, onLogout: () -> Unit) {
             orientation = l.orientation
             url = l.url
         } catch (e: Throwable) {
-            error = friendlyError(e) ?: "無法進入遊戲"
+            error = friendlyError(e) ?: tr("無法進入遊戲")
         }
     }
 
@@ -343,7 +344,7 @@ fun GameScreen(code: String, onBack: () -> Unit, onLogout: () -> Unit) {
         }
     } else {
         MainScaffold(
-            title = game?.name ?: "遊戲",
+            title = game?.name ?: tr("遊戲"),
             current = null,
             onNavigate = {},
             onLogout = onLogout,
@@ -365,13 +366,13 @@ private fun BoxScope.GameContent(webView: WebView, url: String?, error: String?,
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
                     ErrorText(error)
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = onRetry) { Text("重試") }
+                    Button(onClick = onRetry) { Text(tr("重試")) }
                 }
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator()
                     Spacer(Modifier.height(12.dp))
-                    Text("遊戲載入中…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("遊戲載入中…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

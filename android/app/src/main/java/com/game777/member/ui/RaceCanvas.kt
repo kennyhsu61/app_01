@@ -1,5 +1,6 @@
 package com.game777.member.ui
 
+import com.game777.member.i18n.*
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
@@ -43,7 +44,7 @@ fun raceCarName(car: Int) = "Racer %02d".format(car)
 /** 車型：0=跑車 1=轎跑 2=方程式 */
 private fun carType(car: Int) = (car - 1) % 3
 
-fun raceTrackName(track: Int) = when (track) { 1 -> "城市賽道"; 2 -> "沙漠賽道"; 3 -> "夜間賽道"; else -> "賽道" }
+fun raceTrackName(track: Int) = when (track) { 1 -> tr("城市賽道"); 2 -> tr("沙漠賽道"); 3 -> tr("夜間賽道"); else -> tr("賽道") }
 
 fun isoMs(s: String): Long = runCatching { Instant.parse(s).toEpochMilli() }.getOrDefault(0L)
 
@@ -505,7 +506,7 @@ private fun DrawScope.drawRankBadge(rank: Int, x: Float, y: Float, paint: Paint)
     drawRoundRect(bg, Offset(x - 15f, y - 13f), Size(30f, 15f), CornerRadius(7.5f))
     paint.textSize = 10f
     paint.color = if (rank <= 3) android.graphics.Color.BLACK else android.graphics.Color.WHITE
-    drawContext.canvas.nativeCanvas.drawText("第$rank", x, y - 2f, paint)
+    drawContext.canvas.nativeCanvas.drawText(trf("第{0}", rank), x, y - 2f, paint)
 }
 
 /** 完賽時間顯示：63229 → 1:03.229 */

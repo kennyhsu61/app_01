@@ -1,8 +1,13 @@
 package com.game777.member.ui
 
+import com.game777.member.i18n.*
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -40,12 +45,12 @@ fun BalanceRow(modifier: Modifier = Modifier, large: Boolean = false) {
     val scope = rememberCoroutineScope()
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("主帳戶點數", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("主帳戶點數"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val v = st.value
             Text(
                 when {
                     v != null -> formatMoney(v)
-                    st.loading -> "查詢中…"
+                    st.loading -> tr("查詢中…")
                     else -> "--"
                 },
                 fontSize = if (large) 26.sp else 20.sp,
@@ -64,7 +69,7 @@ fun BalanceRow(modifier: Modifier = Modifier, large: Boolean = false) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(6.dp))
             }
-            Text("更新")
+            Text(tr("更新"))
         }
     }
 }
@@ -81,24 +86,45 @@ fun Context.findActivity(): FragmentActivity {
     error("FragmentActivity not found")
 }
 
+/** 語言切換（中 / EN），小尺寸，點一下立即切換並記住 */
+@Composable
+fun LanguageToggle(modifier: Modifier = Modifier) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+    Row(
+        modifier.clip(shape).border(1.dp, Brand.copy(alpha = 0.6f), shape)
+    ) {
+        AppLanguage.entries.forEach { l ->
+            val on = l == Lang.current
+            Text(
+                l.label,
+                Modifier.background(if (on) Brand else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable { Lang.set(l) }
+                    .padding(horizontal = 9.dp, vertical = 2.dp),
+                color = if (on) androidx.compose.ui.graphics.Color.White else Brand,
+                fontSize = 11.sp, fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
 /** 把例外轉成使用者看得懂的訊息；使用者自行取消回傳 null */
 fun friendlyError(e: Throwable): String? = when (e) {
     is BiometricException -> when {
         BiometricKeys.isUserCancel(e) -> null
         e.errorCode == BiometricPrompt.ERROR_LOCKOUT ->
-            "指紋錯誤次數過多，手機系統已暫時鎖定指紋辨識，請約 30 秒後再試（也可改用帳號密碼登入）"
+            tr("指紋錯誤次數過多，手機系統已暫時鎖定指紋辨識，請約 30 秒後再試（也可改用帳號密碼登入）")
         e.errorCode == BiometricPrompt.ERROR_LOCKOUT_PERMANENT ->
-            "指紋錯誤次數過多，手機系統已鎖定指紋辨識。請先關閉螢幕，再用手機的螢幕密碼／圖形解鎖一次即可恢復"
-        e.errorCode == BiometricPrompt.ERROR_NO_BIOMETRICS -> "手機尚未登錄指紋，請先到手機設定新增指紋"
+            tr("指紋錯誤次數過多，手機系統已鎖定指紋辨識。請先關閉螢幕，再用手機的螢幕密碼／圖形解鎖一次即可恢復")
+        e.errorCode == BiometricPrompt.ERROR_NO_BIOMETRICS -> tr("手機尚未登錄指紋，請先到手機設定新增指紋")
         else -> e.message
     }
     is ApiException -> when {
         (e.code == ErrorCode.ACCOUNT_LOCKED || e.code == 42900 || e.code == ErrorCode.CREDENTIAL_LOCKED) && e.retryAfter > 0 ->
-            "${e.message}（約 ${(e.retryAfter + 59) / 60} 分鐘後再試）"
+            trf("{0}（約 {1} 分鐘後再試）", e.message, (e.retryAfter + 59) / 60)
         else -> e.message
     }
     is kotlinx.coroutines.CancellationException -> null
-    else -> "發生錯誤：${e.message ?: e.javaClass.simpleName}"
+    else -> trf("發生錯誤：{0}", e.message ?: e.javaClass.simpleName)
 }
 
 @Composable
@@ -123,7 +149,7 @@ fun LoadingButton(text: String, loading: Boolean, loadingText: String, enabled: 
     }
 }
 
-enum class MainSection(val title: String) {
+enum class MainSection(private val zh: String) {
     Games("遊戲清單"), Race("競速賽車"), RaceHistory("賽車結果"), RaceBets("賽車投注紀錄"),
     Keno("Keno 彩票"), KenoHistory("Keno 開獎紀錄"), KenoBets("Keno 投注紀錄"),
     Lottery("每日彩票"), LotteryDraws("每日彩開獎紀錄"),
@@ -132,7 +158,11 @@ enum class MainSection(val title: String) {
     // 管理 APP 專用
     AdminPending("待審核儲值"), AdminDeposits("儲值紀錄查詢"),
     AdminReport("平台輸贏結算"), AdminBets("注單查詢"),
-    AdminUsers("玩家查詢"), AdminUserStats("新增玩家統計")
+    AdminUsers("玩家查詢"), AdminUserStats("新增玩家統計");
+
+    /** 依目前語言顯示的名稱 */
+    val title: String get() = tr(zh)
+
 }
 
 /** 會員 APP 側邊選單顯示的項目 */
@@ -174,7 +204,11 @@ fun MainScaffold(
         drawerContent = {
             ModalDrawerSheet {
                 Column(Modifier.padding(24.dp)) {
-                    Text("已登入", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr("已登入"), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        LanguageToggle()
+                    }
+                    Spacer(Modifier.height(10.dp))
                     // 帳號名稱 + 登出（放在上方，選單項目再多也不會被擠出畫面）
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -186,7 +220,7 @@ fun MainScaffold(
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
                             modifier = Modifier.height(34.dp)
-                        ) { Text("登出", color = MaterialTheme.colorScheme.error) }
+                        ) { Text(tr("登出"), color = MaterialTheme.colorScheme.error) }
                     }
                     if (showBalance) {
                         Spacer(Modifier.height(14.dp))
@@ -237,11 +271,11 @@ fun MainScaffold(
                 TopAppBar(
                     title = { Text(title, fontWeight = FontWeight.Bold) },
                     navigationIcon = {
-                        if (onBack != null) TextButton(onClick = onBack) { Text("〈 返回") }
+                        if (onBack != null) TextButton(onClick = onBack) { Text(tr("〈 返回")) }
                         else TextButton(onClick = { scope.launch { drawer.open() } }) { Text("☰", style = MaterialTheme.typography.titleLarge) }
                     },
                     actions = {
-                        if (onBack != null) TextButton(onClick = { confirmLogout = true }) { Text("登出") }
+                        if (onBack != null) TextButton(onClick = { confirmLogout = true }) { Text(tr("登出")) }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
                 )
@@ -253,10 +287,10 @@ fun MainScaffold(
     if (confirmLogout) {
         AlertDialog(
             onDismissRequest = { confirmLogout = false },
-            title = { Text("登出") },
-            text = { Text("確定要登出嗎？") },
-            confirmButton = { TextButton(onClick = { confirmLogout = false; onLogout() }) { Text("登出") } },
-            dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("取消") } }
+            title = { Text(tr("登出")) },
+            text = { Text(tr("確定要登出嗎？")) },
+            confirmButton = { TextButton(onClick = { confirmLogout = false; onLogout() }) { Text(tr("登出")) } },
+            dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text(tr("取消")) } }
         )
     }
 }

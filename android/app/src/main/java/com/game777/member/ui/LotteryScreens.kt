@@ -1,5 +1,6 @@
 package com.game777.member.ui
 
+import com.game777.member.i18n.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,30 +52,32 @@ private val periodFmt = DateTimeFormatter.ofPattern("yyyyMMdd")
 private val wholeFormat = DecimalFormat("#,##0")
 
 /** 玩法：代碼、名稱、需選號碼數（0 = 單雙／大小） */
-private enum class PlayType(val code: String, val label: String, val picks: Int) {
+private enum class PlayType(val code: String, private val zh: String, val picks: Int) {
     Pick1("pick1", "單號", 1), Pick2("pick2", "雙號", 2), Pick3("pick3", "三號", 3),
-    OddEven("odd_even", "單雙", 0), BigSmall("big_small", "大小", 0)
+    OddEven("odd_even", "單雙", 0), BigSmall("big_small", "大小", 0);
+    val label: String get() = tr(zh)
+
 }
 
 fun lotteryTypeName(t: String) = when (t) {
-    "pick1" -> "單號"; "pick2" -> "雙號"; "pick3" -> "三號"; "odd_even" -> "單雙"; "big_small" -> "大小"; else -> t
+    "pick1" -> tr("單號"); "pick2" -> tr("雙號"); "pick3" -> tr("三號"); "odd_even" -> tr("單雙"); "big_small" -> tr("大小"); else -> t
 }
 
 fun lotterySideName(s: String) = when (s) {
-    "odd" -> "單"; "even" -> "雙"; "big" -> "大"; "small" -> "小"; "tie" -> "和"; else -> s
+    "odd" -> tr("單"); "even" -> tr("雙"); "big" -> tr("大"); "small" -> tr("小"); "tie" -> tr("和"); else -> s
 }
 
 /** 注單狀態（lottery_bets.status） */
 private fun betStatusName(b: LotteryBet) = when (b.status) {
-    0 -> "扣分處理中"
-    1 -> "已投注"
-    2 -> "已取消"
-    3 -> "投注失敗"
-    4 -> "未中獎"
-    5 -> when (b.payoutStatus) { 2 -> "中獎・已派彩"; 3 -> "中獎・派彩確認中"; else -> "中獎・派彩中" }
-    6 -> when (b.payoutStatus) { 2 -> "平局・已退回"; 3 -> "平局・退回確認中"; else -> "平局・退回中" }
-    7 -> "取消處理中"
-    else -> "待確認"
+    0 -> tr("扣分處理中")
+    1 -> tr("已投注")
+    2 -> tr("已取消")
+    3 -> tr("投注失敗")
+    4 -> tr("未中獎")
+    5 -> when (b.payoutStatus) { 2 -> tr("中獎・已派彩"); 3 -> tr("中獎・派彩確認中"); else -> tr("中獎・派彩中") }
+    6 -> when (b.payoutStatus) { 2 -> tr("平局・已退回"); 3 -> tr("平局・退回確認中"); else -> tr("平局・退回中") }
+    7 -> tr("取消處理中")
+    else -> tr("待確認")
 }
 
 private fun betStatusColor(s: Int) = when (s) {
@@ -114,8 +117,8 @@ private fun SideBadge(text: String, color: Color) {
 
 private fun periodTitle(p: String) = runCatching {
     val d = LocalDate.parse(p, periodFmt)
-    "第 $p 期（${d.monthValue}/${d.dayOfMonth}）"
-}.getOrDefault("第 $p 期")
+    trf("第 {0} 期（{1}/{2}）", p, d.monthValue, d.dayOfMonth)
+}.getOrDefault(trf("第 {0} 期", p))
 
 private fun formatCountdown(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
@@ -148,9 +151,9 @@ private fun DrawResult(d: LotteryDraw, ballSize: Dp = 34.dp) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { d.numbers.forEach { LotteryBall(it, ballSize) } }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            SideBadge("單${d.oddCount} 雙${d.evenCount} → ${lotterySideName(d.oddEven)}", if (d.oddEven == "tie") Color(0xFF3D7BD9) else Brand)
-            SideBadge("大${d.bigCount} 小${d.smallCount} → ${lotterySideName(d.bigSmall)}", if (d.bigSmall == "tie") Color(0xFF3D7BD9) else Brand)
-            if (d.late) SideBadge("補開", Color(0xFFE08A00))
+            SideBadge(trf("單{0} 雙{1} → {2}", d.oddCount, d.evenCount, lotterySideName(d.oddEven)), if (d.oddEven == "tie") Color(0xFF3D7BD9) else Brand)
+            SideBadge(trf("大{0} 小{1} → {2}", d.bigCount, d.smallCount, lotterySideName(d.bigSmall)), if (d.bigSmall == "tie") Color(0xFF3D7BD9) else Brand)
+            if (d.late) SideBadge(tr("補開"), Color(0xFFE08A00))
         }
     }
 }
@@ -207,13 +210,13 @@ fun LotteryScreen(onDraws: () -> Unit, onNavigate: (MainSection) -> Unit, onLogo
                     if (infoError != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         ErrorText(infoError)
                         Spacer(Modifier.height(12.dp))
-                        Button(onClick = { reloadInfo++ }) { Text("重新載入") }
+                        Button(onClick = { reloadInfo++ }) { Text(tr("重新載入")) }
                     } else CircularProgressIndicator()
                 }
                 return@Column
             }
             TabRow(selectedTabIndex = tab) {
-                listOf("投注", "我的投注").forEachIndexed { idx, t ->
+                listOf(tr("投注"), tr("我的投注")).forEachIndexed { idx, t ->
                     Tab(selected = tab == idx, onClick = { tab = idx }, text = { Text(t, fontWeight = FontWeight.Bold) })
                 }
             }
@@ -252,9 +255,9 @@ private fun BetTab(
     val total = amount?.let { it.toLong() * betCount }
     val amountError = when {
         amountInput.isEmpty() -> null
-        amount == null || amount < info.minBet || amount > info.maxBet -> "每注金額需為 ${info.minBet} ~ ${wholeFormat.format(info.maxBet)}"
+        amount == null || amount < info.minBet || amount > info.maxBet -> trf("每注金額需為 {0} ~ {1}", info.minBet, wholeFormat.format(info.maxBet))
         bal.value != null && total != null && BigDecimal(total) > bal.value ->
-            if (betCount > 1) "總金額 ${wholeFormat.format(total)} 超過目前遊戲餘額" else "投注金額超過目前遊戲餘額"
+            if (betCount > 1) trf("總金額 {0} 超過目前遊戲餘額", wholeFormat.format(total)) else tr("投注金額超過目前遊戲餘額")
         else -> null
     }
     val selectionOk = when {
@@ -281,18 +284,18 @@ private fun BetTab(
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Text(periodTitle(info.period), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "每日 18:00 開獎（台灣時間），開獎前 30 分鐘停止投注",
+                        tr("每日 18:00 開獎（台灣時間），開獎前 30 分鐘停止投注"),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(10.dp))
                     if (open) {
-                        Text("距離停止投注", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("距離停止投注"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(formatCountdown(toClose), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Brand)
                     } else if (toDraw > 0) {
-                        Text("已停止投注，距離開獎", style = MaterialTheme.typography.labelMedium, color = Down)
+                        Text(tr("已停止投注，距離開獎"), style = MaterialTheme.typography.labelMedium, color = Down)
                         Text(formatCountdown(toDraw), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Down)
                     } else {
-                        Text("開獎中…", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Down)
+                        Text(tr("開獎中…"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Down)
                     }
                     Spacer(Modifier.height(10.dp))
                     HorizontalDivider()
@@ -307,8 +310,8 @@ private fun BetTab(
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("上期開獎 ${d.period}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            TextButton(onClick = onDraws) { Text("開獎紀錄 ›") }
+                            Text(trf("上期開獎 {0}", d.period), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            TextButton(onClick = onDraws) { Text(tr("開獎紀錄 ›")) }
                         }
                         DrawResult(d, 32.dp)
                     }
@@ -319,8 +322,8 @@ private fun BetTab(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("選擇玩法", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { showRules = true }) { Text("玩法說明") }
+                    Text(tr("選擇玩法"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { showRules = true }) { Text(tr("玩法說明")) }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PlayType.entries.forEach { p ->
@@ -328,7 +331,7 @@ private fun BetTab(
                         FilterChip(
                             selected = play == p,
                             onClick = { play = p; picked = emptyList(); side = null; error = null },
-                            label = { Text("${p.label}  1賠${oddsText(o)}") },
+                            label = { Text(trf("{0}  1賠{1}", p.label, oddsText(o))) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand, selectedLabelColor = Color.White)
                         )
                     }
@@ -341,11 +344,11 @@ private fun BetTab(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            if (multi) "可選多個號碼，每個號碼各算一注（已選 ${picked.size} 個）"
-                            else "請選 ${play.picks} 個號碼（已選 ${picked.size}/${play.picks}）",
+                            if (multi) trf("可選多個號碼，每個號碼各算一注（已選 {0} 個）", picked.size)
+                            else trf("請選 {0} 個號碼（已選 {1}/{2}）", play.picks, picked.size, play.picks),
                             style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f)
                         )
-                        if (picked.isNotEmpty()) TextButton(onClick = { picked = emptyList() }) { Text("清除") }
+                        if (picked.isNotEmpty()) TextButton(onClick = { picked = emptyList() }) { Text(tr("清除")) }
                     }
                     NumberGrid(info.balls, picked) { n ->
                         picked = when {
@@ -359,12 +362,12 @@ private fun BetTab(
             } else {
                 val half = info.balls / 2
                 val options = if (play == PlayType.OddEven)
-                    listOf("odd" to "單" to "單數較多", "even" to "雙" to "雙數較多", "tie" to "和" to "單雙各 3 個")
+                    listOf("odd" to tr("單") to tr("單數較多"), "even" to tr("雙") to tr("雙數較多"), "tie" to tr("和") to tr("單雙各 3 個"))
                 else
                     listOf(
-                        "big" to "大" to "%02d~%02d 較多".format(info.balls - half + 1, info.balls),
-                        "small" to "小" to "01~%02d 較多".format(half),
-                        "tie" to "和" to "大小各 3 個"
+                        "big" to tr("大") to tr("%02d~%02d 較多").format(info.balls - half + 1, info.balls),
+                        "small" to tr("小") to tr("01~%02d 較多").format(half),
+                        "tie" to tr("和") to tr("大小各 3 個")
                     )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     options.forEach { (kv, hint) ->
@@ -380,14 +383,14 @@ private fun BetTab(
                             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 Text(label, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = if (on) Brand else TextStrong)
                                 Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("1賠${oddsText(o)}", style = MaterialTheme.typography.labelSmall, color = if (on) Brand else MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(trf("1賠{0}", oddsText(o)), style = MaterialTheme.typography.labelSmall, color = if (on) Brand else MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
                 }
                 Text(
-                    if (play == PlayType.OddEven) "開出的 6 個號碼中單、雙各 3 個為「和」；開出和時押單、雙算輸"
-                    else "01~%02d 為小、%02d~%02d 為大；大、小各 3 個為「和」，開出和時押大、小算輸".format(half, info.balls - half + 1, info.balls),
+                    if (play == PlayType.OddEven) tr("開出的 6 個號碼中單、雙各 3 個為「和」；開出和時押單、雙算輸")
+                    else tr("01~%02d 為小、%02d~%02d 為大；大、小各 3 個為「和」，開出和時押大、小算輸").format(half, info.balls - half + 1, info.balls),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp)
                 )
@@ -396,7 +399,7 @@ private fun BetTab(
         // ---- 金額 ----
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (multi) "每注金額" else "投注金額", style = MaterialTheme.typography.titleSmall)
+                Text(if (multi) tr("每注金額") else tr("投注金額"), style = MaterialTheme.typography.titleSmall)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(10, 50, 100, 500, 1000).filter { it in info.minBet..info.maxBet }.forEach { v ->
                         FilterChip(
@@ -409,16 +412,16 @@ private fun BetTab(
                 OutlinedTextField(
                     value = amountInput,
                     onValueChange = { v -> if (v.length <= 9 && v.all { it.isDigit() }) { amountInput = v.trimStart('0'); error = null } },
-                    label = { Text((if (multi) "每注金額" else "金額") + "（${info.minBet} ~ ${wholeFormat.format(info.maxBet)}）") },
+                    label = { Text((if (multi) tr("每注金額") else tr("金額")) + trf("（{0} ~ {1}）", info.minBet, wholeFormat.format(info.maxBet))) },
                     singleLine = true,
                     isError = amountError != null,
                     supportingText = {
                         Text(
                             amountError ?: amount?.let {
                                 if (multi && betCount > 1)
-                                    "共 $betCount 注，總金額 ${wholeFormat.format(total)}；每個號碼中獎可得 ${amountText(winAmount(info, it, odds))}（含本金）"
-                                else "中獎可得 ${amountText(winAmount(info, it, odds))}（含本金）"
-                            } ?: "請輸入整數金額"
+                                    trf("共 {0} 注，總金額 {1}；每個號碼中獎可得 {2}（含本金）", betCount, wholeFormat.format(total), amountText(winAmount(info, it, odds)))
+                                else trf("中獎可得 {0}（含本金）", amountText(winAmount(info, it, odds)))
+                            } ?: tr("請輸入整數金額")
                         )
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -426,14 +429,14 @@ private fun BetTab(
                 )
                 ErrorText(error)
                 LoadingButton(
-                    text = if (!open) "本期已停止投注" else if (multi && betCount > 1 && total != null) "確認投注 $betCount 注（${wholeFormat.format(total)}）" else "確認投注",
-                    loading = busy, loadingText = "投注中…", enabled = canBet
+                    text = if (!open) tr("本期已停止投注") else if (multi && betCount > 1 && total != null) trf("確認投注 {0} 注（{1}）", betCount, wholeFormat.format(total)) else tr("確認投注"),
+                    loading = busy, loadingText = tr("投注中…"), enabled = canBet
                 ) { confirm = true }
             }
         }
         // ---- 本期注單 ----
         if (periodBets.isNotEmpty()) {
-            item { Text("本期我的投注（${periodBets.size}）", style = MaterialTheme.typography.titleSmall) }
+            item { Text(trf("本期我的投注（{0}）", periodBets.size), style = MaterialTheme.typography.titleSmall) }
             items(periodBets, key = { it.id }) { b -> BetRow(b, onChanged = onBetsChanged) }
         }
     }
@@ -442,14 +445,14 @@ private fun BetTab(
         val selText = if (play.picks > 0) picked.sorted().joinToString(" ") { "%02d".format(it) } else lotterySideName(side.orEmpty())
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("確認投注") },
+            title = { Text(tr("確認投注")) },
             text = {
                 Text(
-                    "期數：${info.period}\n玩法：${play.label}（1賠${oddsText(odds)}）\n選號：$selText\n" +
+                    trf("期數：{0}\n玩法：{1}（1賠{2}）\n選號：{3}\n", info.period, play.label, oddsText(odds), selText) +
                         (if (betCount > 1)
-                            "共 $betCount 注，每注 ${wholeFormat.format(amount)}\n總金額：${wholeFormat.format(total)}（將從遊戲餘額扣除）\n" +
-                                "每個號碼中獎可得：${amountText(winAmount(info, amount, odds))}（含本金）"
-                        else "金額：${wholeFormat.format(amount)}（將從遊戲餘額扣除）\n中獎可得：${amountText(winAmount(info, amount, odds))}（含本金）")
+                            trf("共 {0} 注，每注 {1}\n總金額：{2}（將從遊戲餘額扣除）\n", betCount, wholeFormat.format(amount), wholeFormat.format(total)) +
+                                trf("每個號碼中獎可得：{0}（含本金）", amountText(winAmount(info, amount, odds)))
+                        else trf("金額：{0}（將從遊戲餘額扣除）\n中獎可得：{1}（含本金）", wholeFormat.format(amount), amountText(winAmount(info, amount, odds))))
                 )
             },
             confirmButton = {
@@ -469,9 +472,9 @@ private fun BetTab(
                             busy = false
                         }
                     }
-                }) { Text("確認投注") }
+                }) { Text(tr("確認投注")) }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(tr("取消")) } }
         )
     }
     done?.takeIf { it.isNotEmpty() }?.let { list ->
@@ -479,36 +482,36 @@ private fun BetTab(
         val sum = list.fold(BigDecimal.ZERO) { acc, x -> acc.add(x.amount) }
         AlertDialog(
             onDismissRequest = { done = null },
-            title = { Text(if (list.size > 1) "投注成功（${list.size} 注）" else "投注成功") },
+            title = { Text(if (list.size > 1) trf("投注成功（{0} 注）", list.size) else tr("投注成功")) },
             text = {
                 Text(
-                    "${periodTitle(b.period)}\n${lotteryTypeName(b.type)}：${list.joinToString(" ") { selectionText(it.selection) }}\n" +
-                        (if (list.size > 1) "每注 ${amountText(b.amount)}，總金額 ${amountText(sum)}" else "金額：${amountText(b.amount)}") +
-                        "\n開獎前 30 分鐘以前都可以取消（每注可個別取消）"
+                    trf("{0}\n{1}：{2}\n", periodTitle(b.period), lotteryTypeName(b.type), list.joinToString(" ") { selectionText(it.selection) }) +
+                        (if (list.size > 1) trf("每注 {0}，總金額 {1}", amountText(b.amount), amountText(sum)) else trf("金額：{0}", amountText(b.amount))) +
+                        tr("\n開獎前 30 分鐘以前都可以取消（每注可個別取消）")
                 )
             },
-            confirmButton = { TextButton(onClick = { done = null }) { Text("確定") } }
+            confirmButton = { TextButton(onClick = { done = null }) { Text(tr("確定")) } }
         )
     }
     if (showRules) {
         AlertDialog(
             onDismissRequest = { showRules = false },
-            title = { Text("玩法說明") },
+            title = { Text(tr("玩法說明")) },
             text = {
                 Text(
-                    "每天台灣時間 18:00 從 01~%02d 開出 6 個號碼，開獎前 30 分鐘停止投注。\n\n".format(info.balls) +
-                        "・單號：選 1 個號碼，有開出即中獎，1 賠 ${oddsText(info.odds.pick1)}；可一次選多個號碼，每個號碼各算一注\n" +
-                        "・雙號：選 2 個號碼，2 個都開出才中獎，1 賠 ${oddsText(info.odds.pick2)}\n" +
-                        "・三號：選 3 個號碼，3 個都開出才中獎，1 賠 ${oddsText(info.odds.pick3)}\n" +
-                        "・單雙：猜 6 個號碼中單數多（單）、雙數多（雙）或各 3 個（和），單、雙 1 賠 ${oddsText(info.odds.oddEven)}，和 1 賠 ${oddsText(info.odds.oddEvenTie)}\n" +
-                        "・大小：01~%02d 為小、%02d~%02d 為大，猜大多、小多或各 3 個（和），大、小 1 賠 ${oddsText(info.odds.bigSmall)}，和 1 賠 ${oddsText(info.odds.bigSmallTie)}\n\n".format(info.balls / 2, info.balls - info.balls / 2 + 1, info.balls) +
-                        "開出「和」時，押單、雙或大、小的注單算輸。\n" +
-                        (if (info.payoutIncludesStake) "「1 賠 N」：中獎拿回投注金額的 N 倍（含本金），例如單號投 100 中獎可得 ${amountText(winAmount(info, 100, info.odds.pick1))}。\n"
-                        else "「1 賠 N」：中獎拿回本金再加 N 倍，例如單號投 100 中獎可得 ${amountText(winAmount(info, 100, info.odds.pick1))}。\n") +
-                        "投注時從遊戲餘額扣分，停止投注前可取消並退回；中獎後自動加回遊戲餘額。"
+                    tr("每天台灣時間 18:00 從 01~%02d 開出 6 個號碼，開獎前 30 分鐘停止投注。\n\n").format(info.balls) +
+                        trf("・單號：選 1 個號碼，有開出即中獎，1 賠 {0}；可一次選多個號碼，每個號碼各算一注\n", oddsText(info.odds.pick1)) +
+                        trf("・雙號：選 2 個號碼，2 個都開出才中獎，1 賠 {0}\n", oddsText(info.odds.pick2)) +
+                        trf("・三號：選 3 個號碼，3 個都開出才中獎，1 賠 {0}\n", oddsText(info.odds.pick3)) +
+                        trf("・單雙：猜 6 個號碼中單數多（單）、雙數多（雙）或各 3 個（和），單、雙 1 賠 {0}，和 1 賠 {1}\n", oddsText(info.odds.oddEven), oddsText(info.odds.oddEvenTie)) +
+                        trf("・大小：01~%02d 為小、%02d~%02d 為大，猜大多、小多或各 3 個（和），大、小 1 賠 {0}，和 1 賠 {1}\n\n", oddsText(info.odds.bigSmall), oddsText(info.odds.bigSmallTie)).format(info.balls / 2, info.balls - info.balls / 2 + 1, info.balls) +
+                        tr("開出「和」時，押單、雙或大、小的注單算輸。\n") +
+                        (if (info.payoutIncludesStake) trf("「1 賠 N」：中獎拿回投注金額的 N 倍（含本金），例如單號投 100 中獎可得 {0}。\n", amountText(winAmount(info, 100, info.odds.pick1)))
+                        else trf("「1 賠 N」：中獎拿回本金再加 N 倍，例如單號投 100 中獎可得 {0}。\n", amountText(winAmount(info, 100, info.odds.pick1)))) +
+                        tr("投注時從遊戲餘額扣分，停止投注前可取消並退回；中獎後自動加回遊戲餘額。")
                 )
             },
-            confirmButton = { TextButton(onClick = { showRules = false }) { Text("知道了") } }
+            confirmButton = { TextButton(onClick = { showRules = false }) { Text(tr("知道了")) } }
         )
     }
 }
@@ -556,11 +559,11 @@ private fun BetRow(b: LotteryBet, showPeriod: Boolean = false, onChanged: () -> 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        (if (showPeriod) "${b.period}・" else "") + "${lotteryTypeName(b.type)}（1賠${oddsText(b.odds)}）",
+                        (if (showPeriod) "${b.period}・" else "") + trf("{0}（1賠{1}）", lotteryTypeName(b.type), oddsText(b.odds)),
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "投注 ${amountText(b.amount)}・${runCatching { betTimeFmt.format(Instant.parse(b.createdAt)) }.getOrDefault("")}",
+                        trf("投注 {0}・{1}", amountText(b.amount), runCatching { betTimeFmt.format(Instant.parse(b.createdAt)) }.getOrDefault("")),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -570,13 +573,13 @@ private fun BetRow(b: LotteryBet, showPeriod: Boolean = false, onChanged: () -> 
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("選號", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("選號"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (picks.isNotEmpty()) picks.forEach { LotteryBall(it, 28.dp, dim = drawn.isNotEmpty() && it !in drawn) }
                 else SideBadge(lotterySideName(b.selection), Brand)
             }
             if (drawn.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("開獎", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("開獎"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     drawn.forEach { LotteryBall(it, 24.dp, dim = picks.isNotEmpty() && it !in picks) }
                 }
             }
@@ -584,7 +587,7 @@ private fun BetRow(b: LotteryBet, showPeriod: Boolean = false, onChanged: () -> 
             if (b.cancelable) {
                 OutlinedButton(onClick = { askCancel = true }, enabled = !busy, modifier = Modifier.align(Alignment.End)) {
                     if (busy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(6.dp)) }
-                    Text("取消投注")
+                    Text(tr("取消投注"))
                 }
             }
         }
@@ -592,8 +595,8 @@ private fun BetRow(b: LotteryBet, showPeriod: Boolean = false, onChanged: () -> 
     if (askCancel) {
         AlertDialog(
             onDismissRequest = { askCancel = false },
-            title = { Text("取消投注") },
-            text = { Text("確定取消這張注單？投注金額 ${amountText(b.amount)} 會退回遊戲餘額。") },
+            title = { Text(tr("取消投注")) },
+            text = { Text(trf("確定取消這張注單？投注金額 {0} 會退回遊戲餘額。", amountText(b.amount))) },
             confirmButton = {
                 TextButton(onClick = {
                     askCancel = false
@@ -610,9 +613,9 @@ private fun BetRow(b: LotteryBet, showPeriod: Boolean = false, onChanged: () -> 
                             busy = false
                         }
                     }
-                }) { Text("確定取消") }
+                }) { Text(tr("確定取消")) }
             },
-            dismissButton = { TextButton(onClick = { askCancel = false }) { Text("返回") } }
+            dismissButton = { TextButton(onClick = { askCancel = false }) { Text(tr("返回")) } }
         )
     }
 }
@@ -647,15 +650,15 @@ private fun MyBetsTab(reloadKey: Int, onChanged: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (error != null) item { ErrorText(error) }
         if (!loading && error == null && items.isEmpty()) {
-            item { Text("還沒有投注紀錄", Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text(tr("還沒有投注紀錄"), Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         items(items, key = { it.id }) { b -> BetRow(b, showPeriod = true, onChanged = onChanged) }
         item {
             Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                 when {
                     loading -> CircularProgressIndicator(Modifier.size(28.dp))
-                    items.size < total -> OutlinedButton(onClick = { scope.launch { load(page + 1) } }) { Text("載入更多（${items.size} / $total）") }
-                    items.isNotEmpty() -> Text("已顯示全部 $total 筆", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    items.size < total -> OutlinedButton(onClick = { scope.launch { load(page + 1) } }) { Text(trf("載入更多（{0} / {1}）", items.size, total)) }
+                    items.isNotEmpty() -> Text(trf("已顯示全部 {0} 筆", total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -702,23 +705,23 @@ fun LotteryDrawsScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = period == null, onClick = { period = null },
-                        label = { Text("全部期數") },
+                        label = { Text(tr("全部期數")) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand, selectedLabelColor = Color.White)
                     )
                     FilterChip(
                         selected = period != null, onClick = { showPicker = true },
-                        label = { Text(period?.let { "第 $it 期" } ?: "查詢日期…") },
+                        label = { Text(period?.let { trf("第 {0} 期", it) } ?: tr("查詢日期…")) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand, selectedLabelColor = Color.White)
                     )
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { reload++ }, enabled = !loading) { Text("重新整理") }
+                    TextButton(onClick = { reload++ }, enabled = !loading) { Text(tr("重新整理")) }
                 }
             }
             if (error != null) item { ErrorText(error) }
             if (!loading && error == null && items.isEmpty()) {
                 item {
                     Text(
-                        if (period != null) "第 $period 期尚未開獎或查無資料" else "尚無開獎紀錄",
+                        if (period != null) trf("第 {0} 期尚未開獎或查無資料", period) else tr("尚無開獎紀錄"),
                         Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -727,7 +730,7 @@ fun LotteryDrawsScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) 
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("第 ${d.period} 期", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text(trf("第 {0} 期", d.period), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             Text(
                                 runCatching { drawTimeFmt.format(Instant.parse(d.drawAt)) }.getOrDefault(""),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -736,7 +739,7 @@ fun LotteryDrawsScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) 
                         DrawResult(d, 36.dp)
                         if (d.late) {
                             Text(
-                                "開獎時服務未開啟，於 ${runCatching { drawTimeFmt.format(Instant.parse(d.drawnAt)) }.getOrDefault("")} 補開",
+                                trf("開獎時服務未開啟，於 {0} 補開", runCatching { drawTimeFmt.format(Instant.parse(d.drawnAt)) }.getOrDefault("")),
                                 style = MaterialTheme.typography.bodySmall, color = Color(0xFFE08A00)
                             )
                         }
@@ -747,8 +750,8 @@ fun LotteryDrawsScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) 
                 Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                     when {
                         loading -> CircularProgressIndicator(Modifier.size(28.dp))
-                        items.size < total -> OutlinedButton(onClick = { scope.launch { load(page + 1) } }) { Text("載入更多（${items.size} / $total）") }
-                        items.isNotEmpty() -> Text("已顯示全部 $total 期", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        items.size < total -> OutlinedButton(onClick = { scope.launch { load(page + 1) } }) { Text(trf("載入更多（{0} / {1}）", items.size, total)) }
+                        items.isNotEmpty() -> Text(trf("已顯示全部 {0} 期", total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -770,11 +773,11 @@ fun LotteryDrawsScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) 
                 TextButton(enabled = st.selectedDateMillis != null, onClick = {
                     period = Instant.ofEpochMilli(st.selectedDateMillis!!).atZone(utc).toLocalDate().format(periodFmt)
                     showPicker = false
-                }) { Text("查詢") }
+                }) { Text(tr("查詢")) }
             },
-            dismissButton = { TextButton(onClick = { showPicker = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { showPicker = false }) { Text(tr("取消")) } }
         ) {
-            DatePicker(state = st, title = { Text("選擇開獎日期", Modifier.padding(start = 24.dp, top = 16.dp)) }, showModeToggle = false)
+            DatePicker(state = st, title = { Text(tr("選擇開獎日期"), Modifier.padding(start = 24.dp, top = 16.dp)) }, showModeToggle = false)
         }
     }
 }

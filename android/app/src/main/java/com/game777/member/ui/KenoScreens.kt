@@ -1,5 +1,6 @@
 package com.game777.member.ui
 
+import com.game777.member.i18n.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,20 +88,20 @@ private fun revealedCount(r: KenoRound, now: Long, drawSec: Int): Int {
 }
 
 fun kenoTypeName(t: String) = when (t) {
-    "pick" -> "選號"; "super" -> "超級號"; "big_small" -> "大小"; "odd_even" -> "單雙"; "up_down" -> "上下盤"; else -> t
+    "pick" -> tr("選號"); "super" -> tr("超級號"); "big_small" -> tr("大小"); "odd_even" -> tr("單雙"); "up_down" -> tr("上下盤"); else -> t
 }
 
 fun kenoSideName(s: String) = when (s) {
-    "big" -> "大"; "small" -> "小"; "odd" -> "單"; "even" -> "雙"; "up" -> "上"; "down" -> "下"; "tie" -> "和"; else -> s
+    "big" -> tr("大"); "small" -> tr("小"); "odd" -> tr("單"); "even" -> tr("雙"); "up" -> tr("上"); "down" -> tr("下"); "tie" -> tr("和"); else -> s
 }
 
 private fun kenoBetStatusName(b: KenoBet) = when (b.status) {
-    0 -> "扣分處理中"
-    1 -> "等待開獎"
-    3 -> "投注失敗"
-    4 -> "未中獎"
-    5 -> when (b.payoutStatus) { 2 -> "中獎・已派彩"; 3 -> "中獎・派彩確認中"; else -> "中獎・派彩中" }
-    else -> "待確認"
+    0 -> tr("扣分處理中")
+    1 -> tr("等待開獎")
+    3 -> tr("投注失敗")
+    4 -> tr("未中獎")
+    5 -> when (b.payoutStatus) { 2 -> tr("中獎・已派彩"); 3 -> tr("中獎・派彩確認中"); else -> tr("中獎・派彩中") }
+    else -> tr("待確認")
 }
 
 private fun kenoStatusColor(s: Int) = when (s) {
@@ -127,10 +128,10 @@ fun KenoBall(n: Int, size: Dp = 28.dp, gold: Boolean = false, dim: Boolean = fal
 private fun KenoStatsRow(r: KenoRound) {
     val st = r.stats ?: return
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        StatBadge("總和 ${st.sum} ${kenoSideName(st.bigSmall)}", st.bigSmall)
-        StatBadge("單${st.odd} 雙${st.even} ${kenoSideName(st.oddEven)}", st.oddEven)
-        StatBadge("上${st.up} 下${st.down} ${kenoSideName(st.upDown)}", st.upDown)
-        Text("超級號", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        StatBadge(trf("總和 {0} {1}", st.sum, kenoSideName(st.bigSmall)), st.bigSmall)
+        StatBadge(trf("單{0} 雙{1} {2}", st.odd, st.even, kenoSideName(st.oddEven)), st.oddEven)
+        StatBadge(trf("上{0} 下{1} {2}", st.up, st.down, kenoSideName(st.upDown)), st.upDown)
+        Text(tr("超級號"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         KenoBall(st.`super`, 24.dp, gold = true)
     }
 }
@@ -160,7 +161,7 @@ private fun KenoNumbers(r: KenoRound, picks: Set<Int> = emptySet(), ball: Dp = 2
 // Keno 遊戲畫面
 // ======================================================================
 
-private enum class KenoTab(val label: String) { Pick("選號"), Super("超級號"), BigSmall("大小"), OddEven("單雙"), UpDown("上下") }
+private enum class KenoTab(private val zh: String) { Pick("選號"), Super("超級號"), BigSmall("大小"), OddEven("單雙"), UpDown("上下") ; val label: String get() = tr(zh) }
 
 @Composable
 fun KenoScreen(onHistory: () -> Unit, onBets: () -> Unit, onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
@@ -246,8 +247,8 @@ fun KenoScreen(onHistory: () -> Unit, onBets: () -> Unit, onNavigate: (MainSecti
         val total = amount?.let { it.toLong() * count.coerceAtLeast(1) }
         val amountError = when {
             amountInput.isEmpty() -> null
-            amount == null || amount < i.minBet || amount > i.maxBet -> "每注金額需為 ${i.minBet} ~ ${kWhole.format(i.maxBet)}"
-            bal.value != null && total != null && BigDecimal(total) > bal.value -> "總金額超過目前遊戲餘額"
+            amount == null || amount < i.minBet || amount > i.maxBet -> trf("每注金額需為 {0} ~ {1}", i.minBet, kWhole.format(i.maxBet))
+            bal.value != null && total != null && BigDecimal(total) > bal.value -> tr("總金額超過目前遊戲餘額")
             else -> null
         }
         val canBet = open && count > 0 && amount != null && amountError == null && !busy
@@ -256,16 +257,16 @@ fun KenoScreen(onHistory: () -> Unit, onBets: () -> Unit, onNavigate: (MainSecti
             // ---- 狀態 ----
             item {
                 val (label, color, countdown) = when (phase) {
-                    KenoPhase.Betting -> Triple("投注中", Brand, "停止投注 " + kMmss(isoMs(round!!.closeAt) - now))
-                    KenoPhase.Drawing -> Triple("開獎中", Down, "${revealed.size} / $KENO_DRAW")
-                    KenoPhase.Waiting -> Triple("等待下一期", Color(0xFF8A8F8C), if (round == null) "開始 " + kMmss(isoMs(i.nextStartAt) - now) else "")
+                    KenoPhase.Betting -> Triple(tr("投注中"), Brand, tr("停止投注 ") + kMmss(isoMs(round!!.closeAt) - now))
+                    KenoPhase.Drawing -> Triple(tr("開獎中"), Down, "${revealed.size} / $KENO_DRAW")
+                    KenoPhase.Waiting -> Triple(tr("等待下一期"), Color(0xFF8A8F8C), if (round == null) tr("開始 ") + kMmss(isoMs(i.nextStartAt) - now) else "")
                 }
                 Card(colors = CardDefaults.cardColors(containerColor = BrandLight)) {
                     Column(Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(round?.let { "第 ${it.roundId} 期" } ?: "Keno 彩票", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                                Text("01~80 每期開出 20 個號碼・每 ${i.cycleSec / 60} 分鐘一期", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(round?.let { trf("第 {0} 期", it.roundId) } ?: tr("Keno 彩票"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                Text(trf("01~80 每期開出 20 個號碼・每 {0} 分鐘一期", i.cycleSec / 60), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Surface(shape = RoundedCornerShape(8.dp), color = color) {
@@ -284,13 +285,13 @@ fun KenoScreen(onHistory: () -> Unit, onBets: () -> Unit, onNavigate: (MainSecti
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1C2541))) {
                         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("開獎中…", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(tr("開獎中…"), color = Color.White, fontWeight = FontWeight.Bold)
                             val last = revealed.lastOrNull()
                             Box(Modifier.fillMaxWidth().height(84.dp), contentAlignment = Alignment.Center) {
                                 if (last != null) KenoBall(last, 72.dp, gold = revealed.size == KENO_DRAW)
                                 else CircularProgressIndicator(color = Color.White)
                             }
-                            if (revealed.size == KENO_DRAW) Text("超級號 %02d".format(last), color = Gold, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
+                            if (revealed.size == KENO_DRAW) Text(tr("超級號 %02d").format(last), color = Gold, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 revealed.chunked(10).forEach { row ->
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { row.forEach { KenoBall(it, 26.dp) } }
@@ -307,8 +308,8 @@ fun KenoScreen(onHistory: () -> Unit, onBets: () -> Unit, onNavigate: (MainSecti
                     OutlinedCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("上一期 ${lastRound.roundId}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                TextButton(onClick = onHistory) { Text("開獎紀錄 ›") }
+                                Text(trf("上一期 {0}", lastRound.roundId), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                TextButton(onClick = onHistory) { Text(tr("開獎紀錄 ›")) }
                             }
                             KenoNumbers(lastRound)
                             KenoStatsRow(lastRound)
@@ -331,11 +332,11 @@ fun KenoScreen(onHistory: () -> Unit, onBets: () -> Unit, onNavigate: (MainSecti
                     when (tab) {
                         KenoTab.Pick -> {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("選 1~10 個號碼（已選 ${picks.size} 個 = ${picks.size} 星）", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                if (picks.isNotEmpty()) TextButton(onClick = { picks = emptyList() }) { Text("清除") }
+                                Text(trf("選 1~10 個號碼（已選 {0} 個 = {1} 星）", picks.size, picks.size), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                if (picks.isNotEmpty()) TextButton(onClick = { picks = emptyList() }) { Text(tr("清除")) }
                             }
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("快選", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(tr("快選"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 (1..10).forEach { n ->
                                     AssistChip(onClick = { picks = (1..KENO_BALLS).shuffled().take(n).sorted(); error = null }, label = { Text("$n") }, enabled = open)
                                 }
@@ -343,24 +344,24 @@ fun KenoScreen(onHistory: () -> Unit, onBets: () -> Unit, onNavigate: (MainSecti
                             if (picks.isNotEmpty()) PaytableCard(i, picks.size)
                         }
                         KenoTab.Super -> Text(
-                            "猜第 20 顆（最後開出）的號碼，可多選，每個號碼一注，1賠${oddsText(i.odds.`super`)}",
+                            trf("猜第 20 顆（最後開出）的號碼，可多選，每個號碼一注，1賠{0}", oddsText(i.odds.`super`)),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         KenoTab.BigSmall -> SideOptions(
-                            listOf(Triple("big", "大", "總和 > 810"), Triple("small", "小", "總和 < 810"), Triple("tie", "和", "總和 = 810")),
+                            listOf(Triple("big", tr("大"), tr("總和 > 810")), Triple("small", tr("小"), tr("總和 < 810")), Triple("tie", tr("和"), tr("總和 = 810"))),
                             side, open, { if (it == "tie") i.odds.sumTie else i.odds.bigSmall }
                         ) { side = it; error = null }
                         KenoTab.OddEven -> SideOptions(
-                            listOf(Triple("odd", "單", "單數號碼較多"), Triple("even", "雙", "雙數號碼較多"), Triple("tie", "和", "各 10 個")),
+                            listOf(Triple("odd", tr("單"), tr("單數號碼較多")), Triple("even", tr("雙"), tr("雙數號碼較多")), Triple("tie", tr("和"), tr("各 10 個"))),
                             side, open, { if (it == "tie") i.odds.oddEvenTie else i.odds.oddEven }
                         ) { side = it; error = null }
                         KenoTab.UpDown -> SideOptions(
-                            listOf(Triple("up", "上", "01~40 較多"), Triple("down", "下", "41~80 較多"), Triple("tie", "和", "各 10 個")),
+                            listOf(Triple("up", tr("上"), tr("01~40 較多")), Triple("down", tr("下"), tr("41~80 較多")), Triple("tie", tr("和"), tr("各 10 個"))),
                             side, open, { if (it == "tie") i.odds.upDownTie else i.odds.upDown }
                         ) { side = it; error = null }
                     }
                     if (tab == KenoTab.BigSmall || tab == KenoTab.OddEven || tab == KenoTab.UpDown) {
-                        Text("開出「和」時，押另外兩邊算輸", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("開出「和」時，押另外兩邊算輸"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -395,15 +396,15 @@ fun KenoScreen(onHistory: () -> Unit, onBets: () -> Unit, onNavigate: (MainSecti
                     OutlinedTextField(
                         value = amountInput,
                         onValueChange = { v -> if (v.length <= 9 && v.all { it.isDigit() }) { amountInput = v.trimStart('0'); error = null } },
-                        label = { Text("每注金額（${i.minBet} ~ ${kWhole.format(i.maxBet)}）") },
+                        label = { Text(trf("每注金額（{0} ~ {1}）", i.minBet, kWhole.format(i.maxBet))) },
                         singleLine = true,
                         isError = amountError != null,
                         supportingText = {
                             Text(
                                 amountError ?: if (amount != null && count > 0 && odds != null)
-                                    (if (count > 1) "共 $count 注，總金額 ${kWhole.format(total)}；" else "") +
-                                        (if (tab == KenoTab.Pick) "最高可得 " else "每注中獎可得 ") + kMoney(BigDecimal(amount).multiply(odds)) + "（含本金）"
-                                else "請選擇投注內容並輸入金額"
+                                    (if (count > 1) trf("共 {0} 注，總金額 {1}；", count, kWhole.format(total)) else "") +
+                                        (if (tab == KenoTab.Pick) tr("最高可得 ") else tr("每注中獎可得 ")) + kMoney(BigDecimal(amount).multiply(odds)) + tr("（含本金）")
+                                else tr("請選擇投注內容並輸入金額")
                             )
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -412,12 +413,12 @@ fun KenoScreen(onHistory: () -> Unit, onBets: () -> Unit, onNavigate: (MainSecti
                     ErrorText(error)
                     LoadingButton(
                         text = when {
-                            !open -> if (phase == KenoPhase.Drawing) "開獎中，請等下一期" else "等待下一期開放投注"
+                            !open -> if (phase == KenoPhase.Drawing) tr("開獎中，請等下一期") else tr("等待下一期開放投注")
                             // 尚未輸入金額時 total 為 null，不可直接格式化（會閃退）
-                            count > 1 -> "確認投注 $count 注" + (total?.let { "（${kWhole.format(it)}）" } ?: "")
-                            else -> "確認投注"
+                            count > 1 -> trf("確認投注 {0} 注", count) + (total?.let { trf("（{0}）", kWhole.format(it)) } ?: "")
+                            else -> tr("確認投注")
                         },
-                        loading = busy, loadingText = "投注中…", enabled = canBet
+                        loading = busy, loadingText = tr("投注中…"), enabled = canBet
                     ) { confirm = true }
                 }
             }
@@ -425,25 +426,25 @@ fun KenoScreen(onHistory: () -> Unit, onBets: () -> Unit, onNavigate: (MainSecti
             if (round != null) item { KenoRoundBets(round.roundId, betsKey, revealed.toSet()) }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onHistory, modifier = Modifier.weight(1f)) { Text("開獎紀錄") }
-                    OutlinedButton(onClick = onBets, modifier = Modifier.weight(1f)) { Text("我的投注紀錄") }
+                    OutlinedButton(onClick = onHistory, modifier = Modifier.weight(1f)) { Text(tr("開獎紀錄")) }
+                    OutlinedButton(onClick = onBets, modifier = Modifier.weight(1f)) { Text(tr("我的投注紀錄")) }
                 }
             }
         }
 
         if (confirm && amount != null && round != null) {
             val desc = when (tab) {
-                KenoTab.Pick -> "${picks.size} 星：" + picks.joinToString(" ") { "%02d".format(it) }
-                KenoTab.Super -> "超級號：" + picks.joinToString(" ") { "%02d".format(it) }
-                else -> "${tab.label}：${kenoSideName(side.orEmpty())}（1賠${odds?.let { oddsText(it) }}）"
+                KenoTab.Pick -> trf("{0} 星：", picks.size) + picks.joinToString(" ") { "%02d".format(it) }
+                KenoTab.Super -> tr("超級號：") + picks.joinToString(" ") { "%02d".format(it) }
+                else -> trf("{0}：{1}（1賠{2}）", tab.label, kenoSideName(side.orEmpty()), odds?.let { oddsText(it) })
             }
             AlertDialog(
                 onDismissRequest = { confirm = false },
-                title = { Text("確認投注") },
+                title = { Text(tr("確認投注")) },
                 text = {
                     Text(
-                        "期號：${round.roundId}\n$desc\n" + (if (count > 1) "共 $count 注，每注 ${kWhole.format(amount)}\n" else "") +
-                            "總金額：${kWhole.format(total)}（將從遊戲餘額扣除）"
+                        trf("期號：{0}\n{1}\n", round.roundId, desc) + (if (count > 1) trf("共 {0} 注，每注 {1}\n", count, kWhole.format(amount)) else "") +
+                            trf("總金額：{0}（將從遊戲餘額扣除）", kWhole.format(total))
                     )
                 },
                 confirmButton = {
@@ -469,24 +470,24 @@ fun KenoScreen(onHistory: () -> Unit, onBets: () -> Unit, onNavigate: (MainSecti
                                 busy = false
                             }
                         }
-                    }) { Text("確認投注") }
+                    }) { Text(tr("確認投注")) }
                 },
-                dismissButton = { TextButton(onClick = { confirm = false }) { Text("取消") } }
+                dismissButton = { TextButton(onClick = { confirm = false }) { Text(tr("取消")) } }
             )
         }
         done?.takeIf { it.isNotEmpty() }?.let { list ->
             AlertDialog(
                 onDismissRequest = { done = null },
-                title = { Text(if (list.size > 1) "投注成功（${list.size} 注）" else "投注成功") },
-                text = { Text("期號：${list.first().roundId}\n${kenoTypeName(list.first().type)}：" + list.joinToString("、") { kenoSelText(it) } + "\n每注 ${kMoney(list.first().amount)}") },
-                confirmButton = { TextButton(onClick = { done = null }) { Text("確定") } }
+                title = { Text(if (list.size > 1) trf("投注成功（{0} 注）", list.size) else tr("投注成功")) },
+                text = { Text(trf("期號：{0}\n{1}：", list.first().roundId, kenoTypeName(list.first().type)) + list.joinToString(tr("、")) { kenoSelText(it) } + trf("\n每注 {0}", kMoney(list.first().amount))) },
+                confirmButton = { TextButton(onClick = { done = null }) { Text(tr("確定")) } }
             )
         }
     }
 }
 
 private fun kenoSelText(b: KenoBet) = when (b.type) {
-    "pick" -> b.selection.split(",").size.toString() + " 星 " + b.selection.replace(",", " ")
+    "pick" -> b.selection.split(",").size.toString() + tr(" 星 ") + b.selection.replace(",", " ")
     "super" -> b.selection
     else -> kenoSideName(b.selection)
 }
@@ -497,11 +498,11 @@ private fun PaytableCard(i: KenoInfo, spots: Int) {
     val row = i.paytable[spots.toString()] ?: return
     Surface(shape = RoundedCornerShape(10.dp), color = BrandLight) {
         Column(Modifier.fillMaxWidth().padding(10.dp)) {
-            Text("$spots 星賠率（含本金）", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(trf("{0} 星賠率（含本金）", spots), fontWeight = FontWeight.Bold, fontSize = 13.sp)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.entries.sortedByDescending { it.key.toInt() }.forEach { (hits, mult) ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (hits == "0") "全槓" else "中$hits", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (hits == "0") tr("全槓") else trf("中{0}", hits), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("x${oddsText(mult)}", fontWeight = FontWeight.Bold, color = Brand)
                     }
                 }
@@ -527,7 +528,7 @@ private fun SideOptions(
                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Text(label, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = if (on) Brand else TextStrong)
                     Text(hint, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                    Text("1賠${oddsText(oddsOf(v))}", fontSize = 12.sp, color = if (on) Brand else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(trf("1賠{0}", oddsText(oddsOf(v))), fontSize = 12.sp, color = if (on) Brand else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -577,7 +578,7 @@ private fun KenoRoundBets(roundId: String, key: Int, revealed: Set<Int>) {
     LaunchedEffect(roundId, key) { bets = runCatching { repo.kenoBets(null, roundId, null, null, 1, 50).items }.getOrDefault(bets) }
     if (bets.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("本期我的投注（${bets.size}）", style = MaterialTheme.typography.titleSmall)
+        Text(trf("本期我的投注（{0}）", bets.size), style = MaterialTheme.typography.titleSmall)
         bets.forEach { KenoBetRow(it, showRound = false, live = revealed) }
     }
 }
@@ -591,11 +592,11 @@ private fun KenoBetRow(b: KenoBet, showRound: Boolean, live: Set<Int> = emptySet
                 Column(Modifier.weight(1f)) {
                     Text(
                         (if (showRound) "${b.roundId}・" else "") + kenoTypeName(b.type) +
-                            (if (b.type == "pick") "（${b.selection.split(",").size} 星）" else "（1賠${oddsText(b.odds)}）"),
+                            (if (b.type == "pick") trf("（{0} 星）", b.selection.split(",").size) else trf("（1賠{0}）", oddsText(b.odds))),
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "投注 ${kMoney(b.amount)}・${runCatching { kenoBetTimeFmt.format(Instant.parse(b.createdAt)) }.getOrDefault("")}",
+                        trf("投注 {0}・{1}", kMoney(b.amount), runCatching { kenoBetTimeFmt.format(Instant.parse(b.createdAt)) }.getOrDefault("")),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -609,10 +610,10 @@ private fun KenoBetRow(b: KenoBet, showRound: Boolean, live: Set<Int> = emptySet
                     val nums = b.selection.split(",").mapNotNull { it.trim().toIntOrNull() }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         nums.forEach { KenoBall(it, 24.dp, dim = drawn.isNotEmpty() && it !in drawn) }
-                        if (b.hits != null) Text("  中 ${b.hits} 個", fontWeight = FontWeight.Bold, color = Brand)
+                        if (b.hits != null) Text(trf("  中 {0} 個", b.hits), fontWeight = FontWeight.Bold, color = Brand)
                     }
                 }
-                else -> StatBadge("押 ${kenoSideName(b.selection)}", b.selection)
+                else -> StatBadge(trf("押 {0}", kenoSideName(b.selection)), b.selection)
             }
         }
     }
@@ -660,40 +661,40 @@ fun KenoHistoryScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = date == null && roundId == null, onClick = { date = null; roundId = null; roundInput = "" },
-                            label = { Text("全部") },
+                            label = { Text(tr("全部")) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand, selectedLabelColor = Color.White)
                         )
                         FilterChip(
-                            selected = date != null, onClick = { showPicker = true }, label = { Text(date ?: "選擇日期…") },
+                            selected = date != null, onClick = { showPicker = true }, label = { Text(date ?: tr("選擇日期…")) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand, selectedLabelColor = Color.White)
                         )
                         Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { reload++ }, enabled = !loading) { Text("重新整理") }
+                        TextButton(onClick = { reload++ }, enabled = !loading) { Text(tr("重新整理")) }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = roundInput,
                             onValueChange = { v -> if (v.length <= 12 && v.all { it.isDigit() }) roundInput = v },
-                            label = { Text("期號（12 碼）") }, singleLine = true,
+                            label = { Text(tr("期號（12 碼）")) }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f)
                         )
-                        Button(onClick = { roundId = roundInput.takeIf { it.length == 12 } }, enabled = roundInput.length == 12) { Text("搜尋") }
+                        Button(onClick = { roundId = roundInput.takeIf { it.length == 12 } }, enabled = roundInput.length == 12) { Text(tr("搜尋")) }
                     }
                 }
             }
             if (error != null) item { ErrorText(error) }
             if (!loading && error == null && items.isEmpty()) {
-                item { Text("查無開獎紀錄", Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text(tr("查無開獎紀錄"), Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             items(items, key = { it.roundId }) { r ->
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("第 ${r.roundId} 期", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text(trf("第 {0} 期", r.roundId), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             if (r.late) {
                                 Surface(shape = RoundedCornerShape(6.dp), color = Color(0x22E08A00)) {
-                                    Text("補開", Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = Color(0xFFE08A00), fontSize = 12.sp)
+                                    Text(tr("補開"), Modifier.padding(horizontal = 6.dp, vertical = 2.dp), color = Color(0xFFE08A00), fontSize = 12.sp)
                                 }
                                 Spacer(Modifier.width(6.dp))
                             }
@@ -708,8 +709,8 @@ fun KenoHistoryScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
                 Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                     when {
                         loading -> CircularProgressIndicator(Modifier.size(28.dp))
-                        items.size < total -> OutlinedButton(onClick = { scope.launch { load(page + 1) } }) { Text("載入更多（${items.size} / $total）") }
-                        items.isNotEmpty() -> Text("已顯示全部 $total 期", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        items.size < total -> OutlinedButton(onClick = { scope.launch { load(page + 1) } }) { Text(trf("載入更多（{0} / {1}）", items.size, total)) }
+                        items.isNotEmpty() -> Text(trf("已顯示全部 {0} 期", total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -734,11 +735,11 @@ private fun KenoDatePicker(current: String?, onDismiss: () -> Unit, onPick: (Str
         confirmButton = {
             TextButton(enabled = st.selectedDateMillis != null, onClick = {
                 onPick(Instant.ofEpochMilli(st.selectedDateMillis!!).atZone(utc).toLocalDate().format(kenoDayFmt))
-            }) { Text("確定") }
+            }) { Text(tr("確定")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("取消")) } }
     ) {
-        DatePicker(state = st, title = { Text("選擇日期（台灣時間）", Modifier.padding(start = 24.dp, top = 16.dp)) }, showModeToggle = false)
+        DatePicker(state = st, title = { Text(tr("選擇日期（台灣時間）"), Modifier.padding(start = 24.dp, top = 16.dp)) }, showModeToggle = false)
     }
 }
 
@@ -792,58 +793,58 @@ fun KenoBetsScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("日期", Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        chip("全部", date == null) { date = null }
-                        chip(date ?: "選擇日期…", date != null) { showPicker = true }
+                        Text(tr("日期"), Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        chip(tr("全部"), date == null) { date = null }
+                        chip(date ?: tr("選擇日期…"), date != null) { showPicker = true }
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("玩法", Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        chip("全部", type == null) { type = null }
+                        Text(tr("玩法"), Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        chip(tr("全部"), type == null) { type = null }
                         listOf("pick", "super", "big_small", "odd_even", "up_down").forEach { t -> chip(kenoTypeName(t), type == t) { type = t } }
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("結果", Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        chip("全部", status == null) { status = null }
-                        chip("未開獎", status == "pending") { status = "pending" }
-                        chip("中獎", status == "won") { status = "won" }
-                        chip("未中獎", status == "lost") { status = "lost" }
+                        Text(tr("結果"), Modifier.width(40.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        chip(tr("全部"), status == null) { status = null }
+                        chip(tr("未開獎"), status == "pending") { status = "pending" }
+                        chip(tr("中獎"), status == "won") { status = "won" }
+                        chip(tr("未中獎"), status == "lost") { status = "lost" }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = roundInput,
                             onValueChange = { v -> if (v.length <= 12 && v.all { it.isDigit() }) { roundInput = v; if (v.isEmpty()) roundId = null } },
-                            label = { Text("期號（12 碼）") }, singleLine = true,
+                            label = { Text(tr("期號（12 碼）")) }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f)
                         )
-                        Button(onClick = { roundId = roundInput.takeIf { it.length == 12 } }, enabled = roundInput.length == 12) { Text("搜尋") }
+                        Button(onClick = { roundId = roundInput.takeIf { it.length == 12 } }, enabled = roundInput.length == 12) { Text(tr("搜尋")) }
                     }
                 }
             }
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = BrandLight)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        listOf("筆數" to total.toString(), "投注總額" to kMoney(sumBet), "派彩總額" to kMoney(sumPay)).forEach { (l, v) ->
+                        listOf(tr("筆數") to total.toString(), tr("投注總額") to kMoney(sumBet), tr("派彩總額") to kMoney(sumPay)).forEach { (l, v) ->
                             Column(Modifier.weight(1f)) {
                                 Text(l, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(v, fontWeight = FontWeight.Bold, color = if (l == "派彩總額") Up else TextStrong)
+                                Text(v, fontWeight = FontWeight.Bold, color = if (l == tr("派彩總額")) Up else TextStrong)
                             }
                         }
-                        TextButton(onClick = { reload++ }, enabled = !loading) { Text("重新整理") }
+                        TextButton(onClick = { reload++ }, enabled = !loading) { Text(tr("重新整理")) }
                     }
                 }
             }
             if (error != null) item { ErrorText(error) }
             if (!loading && error == null && items.isEmpty()) {
-                item { Text("查無投注紀錄", Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text(tr("查無投注紀錄"), Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             items(items, key = { it.id }) { KenoBetRow(it, showRound = true) }
             item {
                 Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                     when {
                         loading -> CircularProgressIndicator(Modifier.size(28.dp))
-                        items.size < total -> OutlinedButton(onClick = { scope.launch { load(page + 1) } }) { Text("載入更多（${items.size} / $total）") }
-                        items.isNotEmpty() -> Text("已顯示全部 $total 筆", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        items.size < total -> OutlinedButton(onClick = { scope.launch { load(page + 1) } }) { Text(trf("載入更多（{0} / {1}）", items.size, total)) }
+                        items.isNotEmpty() -> Text(trf("已顯示全部 {0} 筆", total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

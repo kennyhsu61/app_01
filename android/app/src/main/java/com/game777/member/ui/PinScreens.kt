@@ -1,5 +1,6 @@
 package com.game777.member.ui
 
+import com.game777.member.i18n.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -107,7 +108,7 @@ fun PinPadDialog(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-                        TextButton(onClick = onDismiss, enabled = !busy) { Text("取消", color = TextStrong) }
+                        TextButton(onClick = onDismiss, enabled = !busy) { Text(tr("取消"), color = TextStrong) }
                     }
                     PinKey("0", !busy) { press('0') }
                     Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
@@ -177,7 +178,7 @@ fun PinSetupScreen(onDone: () -> Unit, onNavigate: (MainSection) -> Unit, onLogo
         when (step) {
             1 -> {
                 if (weakPin(pin)) {
-                    padError = "太容易被猜到（例如 000000、123456），請換一組"
+                    padError = tr("太容易被猜到（例如 000000、123456），請換一組")
                     resetKey++
                     return
                 }
@@ -188,7 +189,7 @@ fun PinSetupScreen(onDone: () -> Unit, onNavigate: (MainSection) -> Unit, onLogo
             }
             2 -> {
                 if (pin != firstPin) {
-                    padError = "兩次輸入不一致，請重新設定"
+                    padError = tr("兩次輸入不一致，請重新設定")
                     firstPin = ""
                     step = 1
                     resetKey++
@@ -199,7 +200,7 @@ fun PinSetupScreen(onDone: () -> Unit, onNavigate: (MainSection) -> Unit, onLogo
                     try {
                         repo.setPin(pin)
                         step = 0
-                        info = if (enabled) "PIN 已變更" else "PIN 快速登入已開啟"
+                        info = if (enabled) tr("PIN 已變更") else tr("PIN 快速登入已開啟")
                         reload()
                     } catch (e: Throwable) {
                         padError = friendlyError(e)
@@ -214,7 +215,7 @@ fun PinSetupScreen(onDone: () -> Unit, onNavigate: (MainSection) -> Unit, onLogo
         }
     }
 
-    MainScaffold(title = "PIN 登入設定", current = MainSection.Pin, onNavigate = onNavigate, onLogout = onLogout) { pad ->
+    MainScaffold(title = tr("PIN 登入設定"), current = MainSection.Pin, onNavigate = onNavigate, onLogout = onLogout) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -222,23 +223,23 @@ fun PinSetupScreen(onDone: () -> Unit, onNavigate: (MainSection) -> Unit, onLogo
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(20.dp)) {
-                    Text("6 位數 PIN 快速登入", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextStrong)
+                    Text(tr("6 位數 PIN 快速登入"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextStrong)
                     Spacer(Modifier.height(8.dp))
                     if (loading) CircularProgressIndicator(Modifier.size(24.dp))
                     else Text(
-                        if (enabled) "● 已開啟（本機）" else "○ 尚未開啟",
+                        if (enabled) tr("● 已開啟（本機）") else tr("○ 尚未開啟"),
                         color = if (enabled) Up else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(16.dp))
                     if (!loading) {
-                        LoadingButton(if (enabled) "變更 PIN" else "設定 PIN", busy && step == 0, "處理中…", enabled = !busy) { startSetup() }
+                        LoadingButton(if (enabled) tr("變更 PIN") else tr("設定 PIN"), busy && step == 0, tr("處理中…"), enabled = !busy) { startSetup() }
                         if (enabled) {
                             Spacer(Modifier.height(10.dp))
                             OutlinedButton(
                                 onClick = { confirmDisable = true }, enabled = !busy,
                                 modifier = Modifier.fillMaxWidth().height(50.dp)
-                            ) { Text("停用 PIN 登入", color = MaterialTheme.colorScheme.error) }
+                            ) { Text(tr("停用 PIN 登入"), color = MaterialTheme.colorScheme.error) }
                         }
                     }
                 }
@@ -249,25 +250,25 @@ fun PinSetupScreen(onDone: () -> Unit, onNavigate: (MainSection) -> Unit, onLogo
             ErrorText(error)
             Spacer(Modifier.height(16.dp))
             Text(
-                "說明：\n" +
-                    "• PIN 由 APP 自行管理，不受手機指紋設定影響，手機新增或刪除指紋也不會失效。\n" +
-                    "• PIN 只能在這支手機使用（綁定本機安全金鑰），別人知道 PIN 也無法在其他手機登入。\n" +
-                    "• PIN 不會存在手機裡，由伺服器加密驗證。連續輸入錯誤 $failLimit 次會自動停用，需用帳號密碼登入後重新設定。\n" +
-                    "• 請勿使用生日、000000、123456 等容易被猜到的號碼。",
+                tr("說明：\n") +
+                    tr("• PIN 由 APP 自行管理，不受手機指紋設定影響，手機新增或刪除指紋也不會失效。\n") +
+                    tr("• PIN 只能在這支手機使用（綁定本機安全金鑰），別人知道 PIN 也無法在其他手機登入。\n") +
+                    trf("• PIN 不會存在手機裡，由伺服器加密驗證。連續輸入錯誤 {0} 次會自動停用，需用帳號密碼登入後重新設定。\n", failLimit) +
+                    tr("• 請勿使用生日、000000、123456 等容易被猜到的號碼。"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(24.dp))
             OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth().height(50.dp), enabled = !busy) {
-                Text("前往遊戲清單")
+                Text(tr("前往遊戲清單"))
             }
         }
     }
 
     if (step > 0) {
         PinPadDialog(
-            title = if (step == 1) "設定 6 位數 PIN" else "再輸入一次",
-            subtitle = if (step == 1) "請輸入新的 PIN" else "確認剛剛輸入的 PIN",
+            title = if (step == 1) tr("設定 6 位數 PIN") else tr("再輸入一次"),
+            subtitle = if (step == 1) tr("請輸入新的 PIN") else tr("確認剛剛輸入的 PIN"),
             error = padError,
             busy = busy,
             resetKey = resetKey,
@@ -279,8 +280,8 @@ fun PinSetupScreen(onDone: () -> Unit, onNavigate: (MainSection) -> Unit, onLogo
     if (confirmDisable) {
         AlertDialog(
             onDismissRequest = { confirmDisable = false },
-            title = { Text("停用 PIN 登入") },
-            text = { Text("停用後，這支手機將無法用 PIN 登入。") },
+            title = { Text(tr("停用 PIN 登入")) },
+            text = { Text(tr("停用後，這支手機將無法用 PIN 登入。")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDisable = false
@@ -288,7 +289,7 @@ fun PinSetupScreen(onDone: () -> Unit, onNavigate: (MainSection) -> Unit, onLogo
                     scope.launch {
                         try {
                             repo.disablePin()
-                            info = "PIN 登入已停用"
+                            info = tr("PIN 登入已停用")
                             reload()
                         } catch (e: Throwable) {
                             error = friendlyError(e)
@@ -296,9 +297,9 @@ fun PinSetupScreen(onDone: () -> Unit, onNavigate: (MainSection) -> Unit, onLogo
                             busy = false
                         }
                     }
-                }) { Text("停用", color = MaterialTheme.colorScheme.error) }
+                }) { Text(tr("停用"), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDisable = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { confirmDisable = false }) { Text(tr("取消")) } }
         )
     }
 }

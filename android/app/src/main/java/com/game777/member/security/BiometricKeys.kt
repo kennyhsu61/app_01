@@ -1,5 +1,6 @@
 package com.game777.member.security
 
+import com.game777.member.i18n.*
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -70,7 +71,7 @@ object BiometricKeys {
     fun signature(alias: String): Signature {
         val ks = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         val key = ks.getKey(alias, null) as? PrivateKey
-            ?: throw BiometricException(-100, "找不到本機指紋金鑰")
+            ?: throw BiometricException(-100, tr("找不到本機指紋金鑰"))
         return Signature.getInstance("SHA256withECDSA").apply { initSign(key) }
     }
 
@@ -84,11 +85,11 @@ object BiometricKeys {
     fun unavailableReason(context: Context): String? =
         when (BiometricManager.from(context).canAuthenticate(BIOMETRIC_STRONG)) {
             BiometricManager.BIOMETRIC_SUCCESS -> null
-            BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> "此裝置不支援指紋辨識"
-            BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> "指紋辨識暫時無法使用"
-            BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> "手機尚未登錄指紋，請先到系統設定新增指紋"
-            BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED -> "需要系統安全性更新才能使用指紋"
-            else -> "此裝置無法使用強度足夠的指紋辨識"
+            BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> tr("此裝置不支援指紋辨識")
+            BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> tr("指紋辨識暫時無法使用")
+            BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> tr("手機尚未登錄指紋，請先到系統設定新增指紋")
+            BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED -> tr("需要系統安全性更新才能使用指紋")
+            else -> tr("此裝置無法使用強度足夠的指紋辨識")
         }
 
     /** 跳出系統指紋驗證視窗，成功後回傳已解鎖的 Signature */
@@ -112,7 +113,7 @@ object BiometricKeys {
                 override fun onAuthenticationFailed() {
                     failures++
                     if (maxFailures != null && failures >= maxFailures && cont.isActive) {
-                        cont.resumeWithException(BiometricException(ERROR_TOO_MANY_FAILS, "指紋驗證失敗 $failures 次"))
+                        cont.resumeWithException(BiometricException(ERROR_TOO_MANY_FAILS, trf("指紋驗證失敗 {0} 次", failures)))
                         prompt.cancelAuthentication()
                     }
                 }
@@ -121,7 +122,7 @@ object BiometricKeys {
                     val s = result.cryptoObject?.signature
                     if (!cont.isActive) return
                     if (s != null) cont.resume(s)
-                    else cont.resumeWithException(BiometricException(-101, "指紋驗證未回傳金鑰"))
+                    else cont.resumeWithException(BiometricException(-101, tr("指紋驗證未回傳金鑰")))
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
@@ -131,7 +132,7 @@ object BiometricKeys {
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
             .setSubtitle(subtitle)
-            .setNegativeButtonText("取消")
+            .setNegativeButtonText(tr("取消"))
             .setAllowedAuthenticators(BIOMETRIC_STRONG)
             .setConfirmationRequired(false)
             .build()

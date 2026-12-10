@@ -1,5 +1,6 @@
 package com.game777.member
 
+import com.game777.member.i18n.*
 import android.view.WindowManager
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -92,7 +93,7 @@ fun AppNav() {
                 notice = null
                 toPending()
             } catch (e: Throwable) {
-                notice = if (e is ApiException && e.code == ErrorCode.FORBIDDEN) "此帳號沒有管理權限" else (friendlyError(e) ?: "無法確認管理權限")
+                notice = if (e is ApiException && e.code == ErrorCode.FORBIDDEN) tr("此帳號沒有管理權限") else (friendlyError(e) ?: tr("無法確認管理權限"))
                 repo.logout()
                 toLogin()
             }
@@ -106,7 +107,7 @@ fun AppNav() {
             composable(AdminRoutes.LOGIN) {
                 LoginScreen(
                     onLoggedIn = verifyAdmin, onRegister = {},
-                    allowRegister = false, allowPin = false, title = "管理後台", notice = notice
+                    allowRegister = false, allowPin = false, title = tr("管理後台"), notice = notice
                 )
             }
             composable(AdminRoutes.PENDING) { AdminDepositScreen(MainSection.AdminPending, pendingOnly = true, navigate, logout) }
@@ -157,42 +158,42 @@ private fun ReviewButtons(d: Deposit, onDone: () -> Unit) {
     }
 
     if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-    OutlinedButton(onClick = { reason = ""; askReject = true }, enabled = !busy) { Text("拒絕", color = Down) }
-    Button(onClick = { askApprove = true }, enabled = !busy) { Text("通過") }
+    OutlinedButton(onClick = { reason = ""; askReject = true }, enabled = !busy) { Text(tr("拒絕"), color = Down) }
+    Button(onClick = { askApprove = true }, enabled = !busy) { Text(tr("通過")) }
 
     if (askApprove) {
         AlertDialog(
             onDismissRequest = { askApprove = false },
-            title = { Text("確認通過儲值") },
-            text = { Text("會員：${d.account}\n點數：${adminWhole.format(d.amount)}\n單號：#${d.id}\n\n通過後點數會立即加入會員主帳戶，無法撤銷。") },
-            confirmButton = { TextButton(onClick = { askApprove = false; run { repo.approveDeposit(d.id) } }) { Text("確認通過", fontWeight = FontWeight.Bold) } },
-            dismissButton = { TextButton(onClick = { askApprove = false }) { Text("取消") } }
+            title = { Text(tr("確認通過儲值")) },
+            text = { Text(trf("會員：{0}\n點數：{1}\n單號：#{2}\n\n通過後點數會立即加入會員主帳戶，無法撤銷。", d.account, adminWhole.format(d.amount), d.id)) },
+            confirmButton = { TextButton(onClick = { askApprove = false; run { repo.approveDeposit(d.id) } }) { Text(tr("確認通過"), fontWeight = FontWeight.Bold) } },
+            dismissButton = { TextButton(onClick = { askApprove = false }) { Text(tr("取消")) } }
         )
     }
     if (askReject) {
         AlertDialog(
             onDismissRequest = { askReject = false },
-            title = { Text("拒絕儲值申請") },
+            title = { Text(tr("拒絕儲值申請")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("會員：${d.account}　點數：${adminWhole.format(d.amount)}")
+                    Text(trf("會員：{0}　點數：{1}", d.account, adminWhole.format(d.amount)))
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("未收到款項", "金額不符", "重複申請", "資料有誤").forEach { r ->
+                        listOf(tr("未收到款項"), tr("金額不符"), tr("重複申請"), tr("資料有誤")).forEach { r ->
                             AssistChip(onClick = { reason = r }, label = { Text(r) })
                         }
                     }
                     OutlinedTextField(
                         value = reason, onValueChange = { if (it.length <= 100) reason = it },
-                        label = { Text("拒絕原因（必填）") }, modifier = Modifier.fillMaxWidth()
+                        label = { Text(tr("拒絕原因（必填）")) }, modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
                 TextButton(enabled = reason.isNotBlank(), onClick = { askReject = false; run { repo.rejectDeposit(d.id, reason.trim()) } }) {
-                    Text("確認拒絕", color = Down)
+                    Text(tr("確認拒絕"), color = Down)
                 }
             },
-            dismissButton = { TextButton(onClick = { askReject = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { askReject = false }) { Text(tr("取消")) } }
         )
     }
 }
