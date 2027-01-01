@@ -15,12 +15,15 @@ server:
   tls_addr: ":8443"             # 同時開 HTTPS；addr 的 8080 維持 HTTP 給區網測試版
 
 mysql:
-  host: "YOUR_MYSQL_HOST"             # ← 改成你的 MySQL 主機
+  # 使用本機 Docker 容器 la-mysql（與 APP_02 共用，見 APP_02/backend/docker/docker-compose.yml）
+  # 以 root 建立專用帳號：CREATE USER 'gmapp'@'%' IDENTIFIED BY '...';
+  #   GRANT SELECT,INSERT,UPDATE,DELETE,CREATE,ALTER,INDEX,DROP,REFERENCES,LOCK TABLES,CREATE TEMPORARY TABLES ON game_member.* TO 'gmapp'@'%';
+  host: "127.0.0.1"
   port: 3306
-  user: "YOUR_MYSQL_USER"              # ← 帳號（建議用僅有必要權限的帳號，見 sql/schema.sql 最下方）
+  user: "gmapp"                # 只有 game_member 權限的專用帳號
   password: "CHANGE_ME"         # ← 密碼
   database: "game_member"
-  tls: "skip-verify"            # "" 不加密 / "true" 需公認 CA 憑證 / "skip-verify" 加密但不驗證憑證
+  tls: ""                       # 本機連線不需加密；"" 不加密 / "true" 需公認 CA 憑證 / "skip-verify" 加密但不驗證憑證
   tls_ca_file: ""               # 填 MySQL 的 ca.pem 路徑可驗證自簽憑證（最安全，設定後忽略上面的 tls）
   max_open_conns: 50
   max_idle_conns: 10

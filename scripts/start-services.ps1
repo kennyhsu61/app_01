@@ -1,4 +1,4 @@
-﻿# 啟動會員系統服務：Docker Desktop → Redis（gm-redis）→ 後端 API（8080 HTTP / 8443 HTTPS）
+﻿# 啟動會員系統服務：Docker Desktop → MySQL（la-mysql）→ Redis（gm-redis）→ 後端 API（8080 HTTP / 8443 HTTPS）
 # 用法：雙擊 APP_01\start-services.bat；開機自動啟動請執行 install-autostart.bat
 param([switch]$Quiet) # 開機自動執行時使用：不暫停等待按鍵
 
@@ -28,7 +28,18 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Step "Docker 正常"
 
-# ---------- 2. Redis ----------
+# ---------- 2. MySQL（本機 Docker 容器 la-mysql，與 APP_02 共用）----------
+docker start la-mysql *> $null
+$ok = $false
+for ($i = 0; $i -lt 60; $i++) {
+    $h = docker inspect -f "{{.State.Health.Status}}" la-mysql 2>$null
+    if ($h -eq "healthy") { $ok = $true; break }
+    Start-Sleep 1
+}
+if (-not $ok) { Write-Step "錯誤：MySQL（la-mysql）無法啟動，狀態：$h"; Wait-Exit; exit 1 }
+Write-Step "MySQL 正常"
+
+# ---------- 2b. Redis ----------
 docker start gm-redis *> $null
 $ok = $false
 for ($i = 0; $i -lt 30; $i++) {
