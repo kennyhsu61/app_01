@@ -122,6 +122,9 @@ interface ApiService {
     @POST("api/v1/admin/deposits/{id}/approve")
     suspend fun approveDeposit(@Path("id") id: Long): Response<ApiResponse<Any>>
 
+    @POST("api/v1/admin/credit")
+    suspend fun adminCredit(@Body req: AdminCreditReq): Response<ApiResponse<AdminCreditResult>>
+
     @POST("api/v1/admin/deposits/{id}/reject")
     suspend fun rejectDeposit(@Path("id") id: Long, @Body req: RejectReq): Response<ApiResponse<Any>>
 

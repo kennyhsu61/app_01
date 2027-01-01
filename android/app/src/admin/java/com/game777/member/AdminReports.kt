@@ -379,6 +379,8 @@ fun AdminUsersScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
+    var creditFor by remember { mutableStateOf<String?>(null) } // 非 null = 顯示加點視窗（"" = 自行輸入帳號）
+    var creditMsg by remember { mutableStateOf<String?>(null) }
 
     suspend fun fetch(p: Int) {
         loading = true
@@ -415,26 +417,113 @@ fun AdminUsersScreen(onNavigate: (MainSection) -> Unit, onLogout: () -> Unit) {
                 Card(colors = CardDefaults.cardColors(containerColor = BrandLight)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Stat(tr("符合的帳號"), "$total", Modifier.weight(1f))
+                        FilledTonalButton(onClick = { creditFor = "" }) { Text(tr("玩家加點")) }
                         TextButton(onClick = { reload++ }, enabled = !loading) { Text(tr("重新整理")) }
                     }
                 }
             }
+            creditMsg?.let { m -> item { Text(m, color = Up, fontWeight = FontWeight.Bold) } }
             if (error != null) item { ErrorText(error) }
             if (!loading && error == null && items.isEmpty()) item { EmptyText(tr("查無玩家")) }
-            items(items, key = { it.id }) { u -> AdminUserRow(u) }
+            items(items, key = { it.id }) { u -> AdminUserRow(u) { creditFor = u.account } }
             item { PagerFooter(loading, items.size, total) { scope.launch { fetch(page + 1) } } }
+        }
+    }
+    creditFor?.let { acc ->
+        AdminCreditDialog(acc, onDismiss = { creditFor = null }) { r ->
+            creditFor = null
+            creditMsg = trf("已為 {0} 加 {1} 點，目前餘額 {2}", r.account, formatMoney(r.amount), formatMoney(r.balance))
+            reload++
         }
     }
 }
 
+/** 管理員加點視窗：填寫 → 確認 → 送出。requestId 在視窗開啟時產生，重試也沿用，後端保證只加點一次。 */
 @Composable
-private fun AdminUserRow(u: AdminUser) {
+private fun AdminCreditDialog(initialAccount: String, onDismiss: () -> Unit, onDone: (AdminCreditResult) -> Unit) {
+    val repo = appRepo()
+    val scope = rememberCoroutineScope()
+    val requestId = remember { java.util.UUID.randomUUID().toString() }
+    var account by remember { mutableStateOf(initialAccount) }
+    var amount by remember { mutableStateOf("") }
+    var reason by remember { mutableStateOf("") }
+    var confirming by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val accountOk = Regex("^[a-z0-9_]{4,20}$").matches(account)
+    val amountVal = amount.toBigDecimalOrNull()
+    val amountOk = Regex("^\\d{1,7}(\\.\\d{1,2})?$").matches(amount) && amountVal != null &&
+        amountVal > BigDecimal.ZERO && amountVal <= BigDecimal(1_000_000)
+    val reasonOk = reason.isNotBlank() && reason.length <= 100
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(if (confirming) tr("確認加點") else tr("玩家加點")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!confirming) {
+                    OutlinedTextField(
+                        value = account, onValueChange = { if (it.length <= 20) account = it.trim().lowercase() },
+                        label = { Text(tr("會員帳號")) }, singleLine = true, enabled = initialAccount.isEmpty(),
+                        isError = account.isNotEmpty() && !accountOk, modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = amount, onValueChange = { if (it.length <= 10) amount = it.trim() },
+                        label = { Text(tr("加點金額")) }, singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                        isError = amount.isNotEmpty() && !amountOk, modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("100", "500", "1000", "5000", "10000").forEach { v -> FChip(v, amount == v) { amount = v } }
+                    }
+                    OutlinedTextField(
+                        value = reason, onValueChange = { if (it.length <= 100) reason = it },
+                        label = { Text(tr("加點原因（必填，會員看得到）")) }, modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(tr("單次最多 1000000 點；加點會記錄為已通過的儲值，並記下操作的管理員"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text(trf("會員帳號：{0}", account), fontWeight = FontWeight.Bold)
+                    Text(trf("加點金額：{0} 點", formatMoney(amountVal ?: BigDecimal.ZERO)), fontWeight = FontWeight.Bold, color = Up, fontSize = 18.sp)
+                    Text(trf("原因：{0}", reason.trim()))
+                    Text(tr("送出後點數會立即加入會員主帳戶，無法撤回。"), color = Down, style = MaterialTheme.typography.bodySmall)
+                }
+                error?.let { ErrorText(it) }
+            }
+        },
+        confirmButton = {
+            if (!confirming) {
+                Button(onClick = { error = null; confirming = true }, enabled = accountOk && amountOk && reasonOk) { Text(tr("下一步")) }
+            } else {
+                Button(enabled = !busy, onClick = {
+                    busy = true; error = null
+                    scope.launch {
+                        try { onDone(repo.adminCredit(account, amount, reason.trim(), requestId)) }
+                        catch (e: Throwable) { error = friendlyError(e) }
+                        finally { busy = false }
+                    }
+                }) { Text(if (busy) tr("處理中…") else tr("確定加點")) }
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = { if (confirming) confirming = false else onDismiss() }) {
+                Text(if (confirming) tr("返回修改") else tr("取消"))
+            }
+        }
+    )
+}
+
+@Composable
+private fun AdminUserRow(u: AdminUser, onCredit: () -> Unit) {
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(u.account, Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Brand)
                 if (u.role == 1) StatusTag(tr("管理員"), Color(0xFF5E6AD2))
                 if (u.status == 1) StatusTag(tr("正常"), Up) else StatusTag(tr("停用"), Down)
+                if (u.status == 1) OutlinedButton(onClick = onCredit, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) {
+                    Text(tr("加點"), fontSize = 13.sp)
+                }
             }
             Row {
                 Stat(tr("主帳戶點數"), formatMoney(u.balance), Modifier.weight(1f))

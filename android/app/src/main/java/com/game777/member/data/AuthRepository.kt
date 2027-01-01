@@ -345,6 +345,9 @@ class AuthRepository(
 
     suspend fun approveDeposit(id: Long) { api.call { approveDeposit(id) } }
 
+    suspend fun adminCredit(account: String, amount: String, reason: String, requestId: String): AdminCreditResult =
+        api.require { adminCredit(AdminCreditReq(account, amount, reason, requestId)) }
+
     suspend fun rejectDeposit(id: Long, reason: String) { api.call { rejectDeposit(id, RejectReq(reason)) } }
 
     suspend fun walletOrders(type: Int, status: Int, from: String?, to: String?, page: Int, size: Int = 20): WalletOrderPage =

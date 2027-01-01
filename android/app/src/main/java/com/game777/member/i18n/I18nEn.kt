@@ -542,6 +542,19 @@ internal val EN_STRINGS: Map<String, String> = hashMapOf(
     "\n目前主帳戶點數：{0}" to "\nMain balance: {0}",
     "儲值 {0} 點的申請已被拒絕。" to "Your deposit request of {0} pts was rejected.",
     "\n原因：{0}" to "\nReason: {0}",
+    "玩家加點" to "Add Points",
+    "加點" to "Add",
+    "確認加點" to "Confirm",
+    "加點金額" to "Amount",
+    "加點原因（必填，會員看得到）" to "Reason (required, visible to the member)",
+    "單次最多 1000000 點；加點會記錄為已通過的儲值，並記下操作的管理員" to "Up to 1,000,000 points per operation. Recorded as an approved deposit together with the admin who made it",
+    "會員帳號：{0}" to "Member account: {0}",
+    "加點金額：{0} 點" to "Amount: {0} points",
+    "送出後點數會立即加入會員主帳戶，無法撤回。" to "The points are added to the member's main account immediately and can't be undone.",
+    "下一步" to "Next",
+    "確定加點" to "Add points",
+    "返回修改" to "Back",
+    "已為 {0} 加 {1} 點，目前餘額 {2}" to "Added {1} points to {0}. New balance: {2}",
 )
 
 /** 伺服器錯誤訊息（訊息中的數字以 {0}、{1}… 表示） */
@@ -628,4 +641,9 @@ internal val EN_SERVER: Map<String, String> = hashMapOf(
     "下分金額超過目前遊戲餘額" to "Amount exceeds your current game balance",
     "上一筆交易處理中，請稍候" to "The previous transaction is still processing. Please wait",
     "交易結果確認中，請稍後查看餘額與交易紀錄，請勿重複操作" to "The transaction is being confirmed. Check your balance and history later and don't repeat the action",
+    "加點金額需大於 {0}，最多 {1} 點，小數最多兩位" to "Amount must be greater than {0}, at most {1} points, with up to two decimals",
+    "請填寫加點原因（{0} 字以內）" to "Please enter a reason (up to {0} characters)",
+    "此筆加點已送出過，請勿重複操作" to "This request was already submitted. Don't repeat it",
+    "找不到此會員帳號" to "Member account not found",
+    "此會員帳號已停用，無法加點" to "This member account is disabled and can't receive points",
 )

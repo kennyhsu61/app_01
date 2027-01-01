@@ -409,6 +409,16 @@ data class RecallResp(val recalled: java.math.BigDecimal, val balance: java.math
 data class DepositReq(val amount: String)
 data class RejectReq(val reason: String)
 
+/** 管理員加點：request_id 每次開啟確認視窗產生一個，後端同一個 request_id 只加點一次 */
+data class AdminCreditReq(
+    val account: String,
+    val amount: String,
+    val reason: String,
+    @SerializedName("request_id") val requestId: String
+)
+
+data class AdminCreditResult(val id: Long, val account: String, val amount: java.math.BigDecimal, val balance: java.math.BigDecimal)
+
 object DepositStatus { const val PENDING = 0; const val APPROVED = 1; const val REJECTED = 2; const val CANCELLED = 3 }
 
 data class Deposit(

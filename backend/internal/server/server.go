@@ -92,6 +92,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/v1/admin/report", s.admin(s.handleAdminReport))
 	mux.Handle("GET /api/v1/admin/users", s.admin(s.handleAdminUsers))
 	mux.Handle("GET /api/v1/admin/user-stats", s.admin(s.handleAdminUserStats))
+	mux.Handle("POST /api/v1/admin/credit", s.admin(s.handleAdminCredit))
 	mux.Handle("GET /api/v1/lottery/info", s.auth(s.handleLotteryInfo))
 	mux.Handle("GET /api/v1/lottery/draws", s.auth(s.handleLotteryDraws))
 	mux.Handle("GET /api/v1/lottery/bets", s.auth(s.handleMyBets))
